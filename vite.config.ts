@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
 
 export default defineConfig({
+  base: '/riox-parfumerie/',
   plugins: [react()],
   resolve: {
     alias: {
@@ -16,8 +17,5 @@ export default defineConfig({
         changeOrigin: true,
       },
     },
-  },
-  optimizeDeps: {
-    exclude: ['lucide-react'],
   },
 });
