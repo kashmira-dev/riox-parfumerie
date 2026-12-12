@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes, useLocation, Link, useNavigate } from 'react-router-dom';
+﻿import { BrowserRouter, Route, Routes, useLocation, Link, useNavigate } from 'react-router-dom';
 
 import { useEffect, useState } from 'react';
 
@@ -196,7 +196,7 @@ return (
 
 <StoreProvider>
 
-<BrowserRouter>
+<BrowserRouter basename="/riox-parfumerie">
 
 <ScrollToTop />
 
