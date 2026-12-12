@@ -8,10 +8,10 @@
       (function () {
         var repoBase = '/riox-parfumerie';
         var loc = window.location;
-        var relativePath = loc.pathname.startsWith(repoBase)
+        var pathOnly = loc.pathname.startsWith(repoBase)
           ? loc.pathname.slice(repoBase.length) || '/'
           : loc.pathname;
-        sessionStorage.setItem('riox_spa_redirect', relativePath + loc.search + loc.hash);
+        sessionStorage.setItem('riox_spa_redirect', pathOnly + loc.search + loc.hash);
         loc.replace(loc.origin + repoBase + '/');
       })();
     </script>
