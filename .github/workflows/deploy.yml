@@ -35,7 +35,7 @@ jobs:
           VITE_CLOUDINARY_CLOUD_NAME: plzaipeg
           VITE_CLOUDINARY_UPLOAD_PRESET: himashi
           # Backend URL එක ලැබුණාම පහළ value එක update කරන්න:
-          VITE_PAYMENT_API_BASE: ""
+          VITE_PAYMENT_API_BASE: "https://riox-parfumerie-api.kanjibloom-official.workers.dev"
         run: npm run build
 
       - name: Upload artifact
