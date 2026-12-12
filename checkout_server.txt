@@ -1,0 +1,122 @@
+﻿=== .\server\index.ts ===
+import 'dotenv/config';
+import crypto from 'node:crypto';
+import express, { type Request, type Response } from 'express';
+import { cert, getApps, initializeApp, type App } from 'firebase-admin/app';
+import { getFirestore, type Firestore } from 'firebase-admin/firestore';
+
+interface RawBodyRequest extends Request {
+  rawBody?: Buffer;
+}
+
+type TransactionStatus =
+  | 'created'
+  | 'pending'
+  | 'paid'
+  | 'failed'
+  | 'canceled'
+  | 'refunded'
+  | 'review_required';
+
+type TransactionSource =
+  | 'create_intent'
+  | 'redirect_verify'
+  | 'webhook'
+  | 'admin_manual';
+
+interface UpsertTransactionParams {
+  transactionId: string;
+  orderId?: string;
+  orderRef?: string;
+  amount: number;
+  currency?: string;
+  status: TransactionStatus;
+  ziinaStatus?: string;
+  source: TransactionSource;
+  customerName?: string;
+  phone?: string;
+  emirateOrDistrict?: string;
+  isTestMode?: boolean;
+  paymentReviewRequired?: boolean;
+  paidAt?: number | null;
+}
+
+interface OrderItemEmail {
+  id?: string;
+  perfumeId?: string;
+  productId?: string;
+  name?: string;
+  size?: string;
+  qty?: number;
+  quantity?: number;
+  unitPrice?: number;
+}
+
+interface OrderEmailPayload {
+  orderId: string;
+  orderRef?: string;
+  customerName?: string;
+  email?: string;
+  phone?: string;
+  region?: string;
+=== .\src\pages\Checkout.tsx ===
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+import {
+  ArrowLeft, ArrowRight, Loader2, CheckCircle2, Banknote, Landmark, CreditCard,
+  Gift, User, UserX, Check, ShieldCheck,
+} from 'lucide-react';
+import { doc, getDoc } from 'firebase/firestore';
+import Modal from '@/components/Modal';
+import { useStore } from '@/context/StoreContext';
+import { createOrder } from '@/services/dataService';
+import { auth, db, isFirebaseConfigured } from '@/firebase';
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
+import type { Order, OrderItem } from '@/types';
+import {
+  EMIRATES,
+  SL_DISTRICTS,
+  LEGAL_ROUTES,
+  calculateDeliveryFee,
+  getWhatsAppNumberForRegion,
+} from '@/config/storeConfig';
+
+type PaymentKey = 'ziina' | 'tabby' | 'cod';
+
+const API_BASE = ((import.meta.env.VITE_PAYMENT_API_BASE as string | undefined) ?? '').replace(/\/+$/, '');
+const UAE_COD_WHATSAPP = '971568503293';
+
+export default function Checkout() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { region, cart, subtotal, format, clearCart, giftBox, engraving } = useStore();
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [accountMode, setAccountMode] = useState<'guest' | 'auth'>('guest');
+  const [registerMode, setRegisterMode] = useState(false);
+  const [email, setEmail] = useState(() => auth?.currentUser?.email ?? '');
+  const [password, setPassword] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [area, setArea] = useState('');
+  const [address, setAddress] = useState('');
+  const [payment, setPayment] = useState<PaymentKey>(region === 'UAE' ? 'ziina' : 'cod');
+  const [placing, setPlacing] = useState(false);
+  const [error, setError] = useState('');
+  const [modalError, setModalError] = useState('');
+  const [confirmed, setConfirmed] = useState<Order | null>(null);
+  const [ziinaRedirect, setZiinaRedirect] = useState<string | null>(null);
+
+  // Website-internal payment modal state for Ziina & Tabby (no WhatsApp redirect)
+  const [gatewayModal, setGatewayModal] = useState<'ziina' | 'tabby' | null>(null);
+  const [pendingOrder, setPendingOrder] = useState<Order | null>(null);
+  const [gatewayBusy, setGatewayBusy] = useState(false);
+
+  useEffect(() => {
+    if (accountMode === 'auth' && !email.trim() && auth?.currentUser?.email) {
+      setEmail(auth.currentUser.email);
+    }
+  }, [accountMode, email]);
+
+  useEffect(() => {

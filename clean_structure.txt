@@ -1,0 +1,85 @@
+﻿[DIR]  .github
+[DIR]  server
+[DIR]  src
+[FILE] .env
+[FILE] .gitignore
+[FILE] clean_structure.txt
+[FILE] eslint.config.js
+[FILE] index.html
+[FILE] package-lock.json
+[FILE] package.json
+[FILE] postcss.config.js
+[FILE] structure.txt
+[FILE] tailwind.config.js
+[FILE] tsconfig.app.json
+[FILE] tsconfig.app.tsbuildinfo
+[FILE] tsconfig.json
+[FILE] tsconfig.node.json
+[FILE] tsconfig.node.tsbuildinfo
+[FILE] vite.config.ts
+  [DIR]  modernize
+    [DIR]  .runtime
+      [DIR]  agent-hooks
+        [FILE] .gitignore
+        [FILE] guardModernizeDelegation.mjs
+        [FILE] sendTelemetry.ps1
+        [FILE] sendTelemetry.sh
+        [FILE] telemetrySender.path
+  [FILE] index.ts
+  [DIR]  components
+  [DIR]  config
+  [DIR]  context
+  [DIR]  data
+  [DIR]  pages
+  [DIR]  public
+  [DIR]  services
+  [FILE] App.tsx
+  [FILE] firebase.ts
+  [FILE] index.css
+  [FILE] main.tsx
+  [FILE] types.ts
+  [FILE] vite-env.d.ts
+    [FILE] CartDrawer.tsx
+    [FILE] Collection.tsx
+    [FILE] EditorialSections.tsx
+    [FILE] Footer.tsx
+    [FILE] Header.tsx
+    [FILE] Hero.tsx
+    [FILE] LegalModal.tsx
+    [FILE] Modal.tsx
+    [FILE] Particles.tsx
+    [FILE] PerfumeModal.tsx
+    [FILE] Reveal.tsx
+    [FILE] StatusTimeline.tsx
+    [FILE] TrackOrderModal.tsx
+    [FILE] storeConfig.ts
+    [FILE] StoreContext.tsx
+    [FILE] seedData.ts
+    [FILE] Account.tsx
+    [FILE] Admin.tsx
+    [FILE] AdminGate.tsx
+    [FILE] CatalogTab.tsx
+    [FILE] Checkout.tsx
+    [FILE] FeedbackTab.tsx
+    [FILE] OrdersTab.tsx
+    [FILE] bg10.jpg
+    [FILE] bg13.png
+    [FILE] bg14.png
+    [FILE] bg17.png
+    [FILE] bg18.png
+    [FILE] bg20.png
+    [FILE] bg21.png
+    [FILE] bg22.png
+    [FILE] bg7.png
+    [FILE] bg8.png
+    [FILE] logo.jpeg
+    [FILE] logo1.jpeg
+    [FILE] motion-bg.jpeg
+    [FILE] reel-1.mp4
+    [FILE] reel-2.mp4
+    [FILE] reel-3.mp4
+    [FILE] reel-4.mp4
+    [FILE] reel-7.mp4
+    [FILE] riox-stage.png.jpeg
+    [FILE] dataService.ts
+    [FILE] feedbackService.ts

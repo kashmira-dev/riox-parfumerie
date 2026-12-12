@@ -1,0 +1,283 @@
+﻿=== .\src\components\EditorialSections.tsx ===
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useStore } from '@/context/StoreContext';
+import { getPerfumes, uploadImage } from '@/services/dataService';
+import {
+  subscribeToFeedbacks,
+  createFeedback,
+  type ReviewItem,
+} from '@/services/feedbackService';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Play,
+  X,
+  Star,
+  ShieldCheck,
+  Sparkles,
+  Droplet,
+  Flower2,
+  Citrus,
+  Gem,
+  Camera,
+  Plus,
+  Quote,
+  CheckCircle2,
+  Loader2,
+  ShoppingBag,
+  Gift,
+} from 'lucide-react';
+import type { Perfume, SizeKey } from '@/types';
+import PerfumeModal from '@/components/PerfumeModal';
+import Reveal from '@/components/Reveal';
+
+import reel1Video from '../public/reel-1.mp4';
+import reel2Video from '../public/reel-4.mp4';
+import reel3Video from '../public/reel-3.mp4';
+import reel4Video from '../public/reel-2.mp4';
+import reel5Video from '../public/reel-7.mp4';
+import stageBg from '../public/riox-stage.png.jpeg';
+import motionBg from '../public/bg14.png';
+
+const IMG = (id: string, w = 800) => `https://images.unsplash.com/${id}?q=80&w=${w}&auto=format&fit=crop`;
+
+function resolveSizeAndPrice(
+  p: Perfume,
+  currency: 'AED' | 'LKR',
+  preferredKeys: string[] = ['50ml', '100ml', '30ml', 'discovery'],
+): { size: SizeKey; price: number | undefined } {
+  const entries = Object.entries(
+    (p.prices ?? {}) as Record<string, { AED?: number; LKR?: number } | undefined>,
+  ).filter(([, v]) => Boolean(v) && ((v!.AED ?? 0) > 0 || (v!.LKR ?? 0) > 0));
+
+  if (entries.length === 0) {
+    return { size: '100ml' as SizeKey, price: undefined };
+  }
+
+  const matched =
+    preferredKeys.map((k) => entries.find(([key]) => key === k)).find(Boolean) ?? entries[0];
+  const [sizeKey, priceObj] = matched;
+  const rawPrice = priceObj?.[currency];
+  return {
+    size: sizeKey as SizeKey,
+    price: typeof rawPrice === 'number' && rawPrice > 0 ? rawPrice : undefined,
+  };
+}
+
+/* â”€â”€â”€ Section 2 â€” Signature Collection (Crisp White Editorial Cards + Glass View Button) â”€â”€â”€ */
+interface SignatureCarouselProps {
+  excludeIds?: string[];
+}
+
+export function SignatureCarousel({ excludeIds = [] }: SignatureCarouselProps) {
+  const { format, currency, region } = useStore();
+  const [perfumes, setPerfumes] = useState<Perfume[]>([]);
+  const [selected, setSelected] = useState<Perfume | null>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    getPerfumes().then(setPerfumes);
+  }, []);
+
+=== .\src\App.tsx ===
+import { BrowserRouter, Route, Routes, useLocation, Link, useNavigate } from 'react-router-dom';
+
+import { useEffect, useState } from 'react';
+
+import Header from '@/components/Header';
+
+import Hero from '@/components/Hero';
+
+import Collection from '@/components/Collection';
+
+import CartDrawer from '@/components/CartDrawer';
+
+import Footer from '@/components/Footer';
+
+import LegalModal from '@/components/LegalModal';
+
+import Checkout from '@/pages/Checkout';
+
+import Account from '@/pages/Account';
+
+import Admin from '@/pages/Admin';
+
+import { StoreProvider } from '@/context/StoreContext';
+
+import type { LegalKey } from '@/components/LegalModal';
+
+import {
+
+SignatureCarousel, PerfumeInMotion, NotesMaterials, RioxSignatureBanner, Atelier, FindYourSignature,
+
+} from '@/components/EditorialSections';
+
+
+
+function ScrollToTop() {
+
+const { pathname } = useLocation();
+
+useEffect(() => {
+
+window.scrollTo(0, 0);
+
+}, [pathname]);
+
+return null;
+
+}
+
+
+
+function Boutique() {
+
+const [cartOpen, setCartOpen] = useState(false);
+
+const [legal, setLegal] = useState<LegalKey | null>(null);
+
+const navigate = useNavigate();
+
+
+
+return (
+
+<div className="min-h-screen bg-ink">
+
+<Header onOpenCart={() => setCartOpen(true)} />
+
+<main>
+
+<Hero />
+
+<SignatureCarousel />
+
+<PerfumeInMotion />
+
+<NotesMaterials />
+
+<Collection />
+
+<RioxSignatureBanner />
+
+=== .\src\context\StoreContext.tsx ===
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import type { CartItem, Perfume } from '@/types';
+import type { Region, SizeKey } from '@/config/storeConfig';
+import { sizeLabel } from '@/config/storeConfig';
+
+interface StoreCtx {
+  region: Region;
+  setRegion: (r: Region) => void;
+  currency: 'AED' | 'LKR';
+  cart: CartItem[];
+  addToCart: (p: Perfume, size: SizeKey, qty?: number) => void;
+  removeFromCart: (perfumeId: string, size: SizeKey) => void;
+  setQty: (perfumeId: string, size: SizeKey, qty: number) => void;
+  clearCart: () => void;
+  subtotal: number;
+  cartCount: number;
+  format: (aed: number, lkr: number) => string;
+  priceFor: (p: Perfume, size: SizeKey) => number | undefined;
+  giftBox: boolean;
+  setGiftBox: (v: boolean) => void;
+  engraving: string;
+  setEngraving: (v: string) => void;
+}
+
+const Ctx = createContext<StoreCtx | null>(null);
+
+export const formatAED = (n: number) => `AED ${n.toLocaleString(undefined, { minimumFractionDigits: 0 })}`;
+export const formatLKR = (n: number) => `Rs. ${n.toLocaleString()}`;
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [region, setRegionState] = useState<Region>(() => {
+    const saved = localStorage.getItem('riox_region');
+    return saved === 'SL' || saved === 'UAE' ? saved : 'UAE';
+  });
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('riox_cart') ?? '[]') as CartItem[];
+    } catch {
+      return [];
+    }
+  });
+  const [giftBox, setGiftBox] = useState(false);
+  const [engraving, setEngraving] = useState('');
+
+  useEffect(() => {
+    localStorage.setItem('riox_region', region);
+  }, [region]);
+
+  useEffect(() => {
+    localStorage.setItem('riox_cart', JSON.stringify(cart));
+  }, [cart]);
+
+  const currency: 'AED' | 'LKR' = region === 'UAE' ? 'AED' : 'LKR';
+
+  const setRegion = useCallback((r: Region) => {
+    setRegionState(r);
+  }, []);
+
+  const priceFor = useCallback(
+    (p: Perfume, size: SizeKey) => p.prices[size]?.[region === 'UAE' ? 'AED' : 'LKR'],
+    [region],
+  );
+
+  const format = useCallback(
+    (aed: number, lkr: number) => (region === 'UAE' ? formatAED(aed) : formatLKR(lkr)),
+    [region],
+  );
+
+  const addToCart = useCallback(
+    (p: Perfume, size: SizeKey, qty = 1) => {
+      setCart((prev) => {
+        const idx = prev.findIndex((i) => i.perfumeId === p.id && i.size === size);
+=== .\src\firebase.ts ===
+import { initializeApp, type FirebaseApp } from 'firebase/app';
+import { getAuth, type Auth } from 'firebase/auth';
+import { getFirestore, type Firestore } from 'firebase/firestore';
+import { getStorage, type FirebaseStorage } from 'firebase/storage';
+
+// â”€â”€â”€ Paste your Firebase keys here (or set VITE_FIREBASE_* in .env) â”€â”€â”€â”€â”€â”€â”€â”€â”€
+const firebaseConfig = {
+  apiKey: "AIzaSyCxASJ6YqMbzfGIdmrBj5b5UfN5kBLMQ78",
+  authDomain: "riox-parfumerie.firebaseapp.com",
+  projectId: "riox-parfumerie",
+  storageBucket: "riox-parfumerie.firebasestorage.app",
+  messagingSenderId: "272802714696",
+  appId: "1:272802714696:web:964f64a30c7dd70315747d",
+  measurementId: "G-Z42511SGKQ"
+};
+
+export const isFirebaseConfigured =
+  !firebaseConfig.apiKey.startsWith('PASTE_') &&
+  !firebaseConfig.projectId.startsWith('PASTE_');
+
+let app: FirebaseApp | null = null;
+let authInstance: Auth | null = null;
+let dbInstance: Firestore | null = null;
+let storageInstance: FirebaseStorage | null = null;
+
+if (isFirebaseConfigured) {
+  try {
+    app = initializeApp(firebaseConfig);
+    authInstance = getAuth(app);
+    dbInstance = getFirestore(app);
+    storageInstance = getStorage(app);
+  } catch (e) {
+    console.error('Firebase init failed', e);
+  }
+}
+
+export const auth = authInstance;
+export const db = dbInstance;
+export const storage = storageInstance;

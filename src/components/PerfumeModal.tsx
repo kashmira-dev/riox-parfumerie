@@ -1,0 +1,178 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Clock, Wind, Sparkles } from 'lucide-react';
+import Modal from '@/components/Modal';
+import type { Perfume, SizeKey } from '@/types';
+import { useStore, formatAED, formatLKR } from '@/context/StoreContext';
+
+const isPerfumeSoldOut = (p: Pick<Perfume, 'inStock' | 'stockQty'>): boolean =>
+  p.inStock === false || (typeof p.stockQty === 'number' && p.stockQty <= 0);
+
+const getAvailableSizes = (perfume: Perfume | null): string[] => {
+  if (!perfume?.prices) return [];
+  const priceMap = perfume.prices as Record<string, { AED?: number; LKR?: number } | undefined>;
+  return Object.entries(priceMap)
+    .filter(([, entry]) => Boolean(entry) && ((entry!.AED ?? 0) > 0 || (entry!.LKR ?? 0) > 0))
+    .map(([size]) => size);
+};
+
+function Meter({ value, max = 5 }: { value: number; max?: number }) {
+  return (
+    <div className="flex gap-1">
+      {Array.from({ length: max }, (_, i) => (
+        <span
+          key={i}
+          className={`h-1.5 w-6 rounded-full ${i < value ? 'bg-gold' : 'bg-ivory/15'}`}
+        />
+      ))}
+    </div>
+  );
+}
+
+function NoteTier({ label, notes, tier }: { label: string; notes: string[]; tier: number }) {
+  const widths = ['max-w-[60%]', 'max-w-[80%]', 'max-w-full'];
+  return (
+    <div className={`mx-auto w-full ${widths[tier]} transition-all`}>
+      <div
+        className={`rounded-lg border px-4 py-3 text-center ${
+          tier === 0
+            ? 'border-gold/50 bg-gold/10'
+            : tier === 1
+              ? 'border-[#D4AF37]/30 bg-[#D4AF37]/5'
+              : 'border-[#D4AF37]/15 bg-obsidian/40'
+        }`}
+      >
+        <p className="text-[10px] uppercase tracking-[0.25em] text-ivory/50">{label}</p>
+        <p className="mt-1 text-sm text-champagne font-medium">{notes.join(' • ')}</p>
+      </div>
+    </div>
+  );
+}
+
+export default function PerfumeModal({ perfume, onClose }: { perfume: Perfume | null; onClose: () => void }) {
+  const { addToCart, priceFor, currency } = useStore();
+  const availableSizes = useMemo(() => getAvailableSizes(perfume), [perfume]);
+  const [size, setSize] = useState<string>('');
+
+  useEffect(() => {
+    if (availableSizes.length > 0) {
+      setSize((prev) => (availableSizes.includes(prev) ? prev : availableSizes[0]));
+    } else {
+      setSize('');
+    }
+  }, [availableSizes]);
+
+  if (!perfume) return null;
+  const soldOut = isPerfumeSoldOut(perfume);
+  const activeSize = availableSizes.includes(size) ? size : availableSizes[0] ?? '';
+  const price = activeSize ? priceFor(perfume, activeSize as SizeKey) : undefined;
+
+  return (
+    <Modal open={!!perfume} onClose={onClose} wide title={perfume.name}>
+      <div className="grid md:grid-cols-2 gap-8">
+        <div className="space-y-5">
+          <div className="relative rounded-xl overflow-hidden border border-[#D4AF37]/20">
+            <img src={perfume.image} alt={perfume.name} className="w-full aspect-[3/4] object-cover" />
+            {soldOut && (
+              <span className="absolute top-3 right-3 rounded bg-obsidian/90 border border-red-500/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-widest text-red-300">
+                Sold Out
+              </span>
+            )}
+          </div>
+          <p className="text-sm leading-relaxed text-ivory/70">{perfume.description}</p>
+
+          <div className="space-y-3 rounded-xl border border-[#D4AF37]/15 bg-obsidian/40 p-4">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-2 text-xs uppercase tracking-wider text-ivory/50">
+                <Clock size={13} /> Longevity
+              </span>
+              <span className="text-sm text-champagne">{perfume.longevity}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-2 text-xs uppercase tracking-wider text-ivory/50">
+                <Wind size={13} /> Sillage
+              </span>
+              <Meter value={perfume.sillage} />
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-2 text-xs uppercase tracking-wider text-ivory/50">
+                <Sparkles size={13} /> Concentration
+              </span>
+              <span className="text-sm text-champagne">{perfume.concentration}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-6">
+          <p className="font-serif italic text-lg text-ivory/60">{perfume.subtitle}</p>
+
+          <div>
+            <p className="mb-3 text-[10px] uppercase tracking-[0.3em] text-ivory/50 text-center">
+              Olfactory Pyramid
+            </p>
+            <div className="space-y-2">
+              <NoteTier tier={0} label="Top Notes" notes={perfume.topNotes} />
+              <NoteTier tier={1} label="Heart Notes" notes={perfume.heartNotes} />
+              <NoteTier tier={2} label="Base Notes" notes={perfume.baseNotes} />
+            </div>
+          </div>
+
+          {availableSizes.length > 0 && (
+            <div>
+              <p className="mb-2 text-[10px] uppercase tracking-[0.25em] text-ivory/50">Select Size</p>
+              <div className="flex flex-wrap gap-2">
+                {availableSizes.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    disabled={soldOut}
+                    onClick={() => setSize(s)}
+                    className={`rounded-full border px-4 py-1.5 text-xs font-medium tracking-wide transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+                      activeSize === s
+                        ? 'border-gold bg-gold text-obsidian'
+                        : 'border-[#D4AF37]/30 text-ivory/70 hover:border-gold hover:text-champagne'
+                    }`}
+                  >
+                    {s === 'discovery' ? 'Discovery Set' : s}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between rounded-xl border border-[#D4AF37]/20 bg-obsidian/40 px-5 py-4">
+            <span className="text-xs uppercase tracking-wider text-ivory/50">
+              {activeSize ? `${activeSize === 'discovery' ? 'Discovery Set' : activeSize} — ` : ''}
+              {currency}
+            </span>
+            <span className="font-serif text-2xl text-brandgold">
+              {price !== undefined && price > 0
+                ? currency === 'AED'
+                  ? formatAED(price)
+                  : formatLKR(price)
+                : '—'}
+            </span>
+          </div>
+
+          {currency === 'AED' && !soldOut && price !== undefined && price > 0 && (
+            <p className="text-xs text-ivory/50 text-center">
+              Pay in 4 interest-free payments with <span className="text-champagne font-semibold">Tabby</span>
+            </p>
+          )}
+
+          <button
+            type="button"
+            disabled={soldOut || !activeSize}
+            onClick={() => {
+              if (soldOut || !activeSize) return;
+              addToCart(perfume, activeSize as SizeKey);
+              onClose();
+            }}
+            className="w-full rounded-none border border-brandgold bg-brandgold py-3.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-midnight transition-all duration-300 hover:bg-transparent hover:text-brandgold disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            {soldOut ? 'Out of Stock' : 'Add to Bag'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

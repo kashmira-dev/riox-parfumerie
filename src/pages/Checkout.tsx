@@ -1,0 +1,833 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
+import {
+  ArrowLeft, ArrowRight, Loader2, CheckCircle2, Banknote, Landmark, CreditCard,
+  Gift, User, UserX, Check, ShieldCheck,
+} from 'lucide-react';
+import { doc, getDoc } from 'firebase/firestore';
+import Modal from '@/components/Modal';
+import { useStore } from '@/context/StoreContext';
+import { createOrder } from '@/services/dataService';
+import { auth, db, isFirebaseConfigured } from '@/firebase';
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
+import type { Order, OrderItem } from '@/types';
+import {
+  EMIRATES,
+  SL_DISTRICTS,
+  LEGAL_ROUTES,
+  calculateDeliveryFee,
+  getWhatsAppNumberForRegion,
+} from '@/config/storeConfig';
+
+type PaymentKey = 'ziina' | 'tabby' | 'cod';
+
+const API_BASE = ((import.meta.env.VITE_PAYMENT_API_BASE as string | undefined) ?? '').replace(/\/+$/, '');
+const UAE_COD_WHATSAPP = '971568503293';
+
+export default function Checkout() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const { region, cart, subtotal, format, clearCart, giftBox, engraving } = useStore();
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [accountMode, setAccountMode] = useState<'guest' | 'auth'>('guest');
+  const [registerMode, setRegisterMode] = useState(false);
+  const [email, setEmail] = useState(() => auth?.currentUser?.email ?? '');
+  const [password, setPassword] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [area, setArea] = useState('');
+  const [address, setAddress] = useState('');
+  const [payment, setPayment] = useState<PaymentKey>(region === 'UAE' ? 'ziina' : 'cod');
+  const [placing, setPlacing] = useState(false);
+  const [error, setError] = useState('');
+  const [modalError, setModalError] = useState('');
+  const [confirmed, setConfirmed] = useState<Order | null>(null);
+  const [ziinaRedirect, setZiinaRedirect] = useState<string | null>(null);
+
+  // Website-internal payment modal state for Ziina & Tabby (no WhatsApp redirect)
+  const [gatewayModal, setGatewayModal] = useState<'ziina' | 'tabby' | null>(null);
+  const [pendingOrder, setPendingOrder] = useState<Order | null>(null);
+  const [gatewayBusy, setGatewayBusy] = useState(false);
+
+  useEffect(() => {
+    if (accountMode === 'auth' && !email.trim() && auth?.currentUser?.email) {
+      setEmail(auth.currentUser.email);
+    }
+  }, [accountMode, email]);
+
+  const prevRegionRef = useRef(region);
+
+  useEffect(() => {
+    if (prevRegionRef.current === region) return;
+    prevRegionRef.current = region;
+
+    setArea('');
+    if (region === 'SL') {
+      setPayment('cod');
+    } else {
+      setPayment((prev) => (prev === 'cod' ? 'ziina' : prev));
+    }
+  }, [region]);
+
+  const findOrderById = useCallback(async (orderId: string): Promise<Order | null> => {
+    const cleanId = orderId.trim().toUpperCase();
+    if (isFirebaseConfigured && db) {
+      const snap = await getDoc(doc(db, 'orders', cleanId));
+      if (snap.exists()) {
+        const data = snap.data() as Omit<Order, 'id'> & { orderRef?: string };
+        return { ...data, id: data.orderRef ?? snap.id } as Order;
+      }
+    }
+    const localRows = JSON.parse(localStorage.getItem('riox_orders_local') ?? '[]') as Order[];
+    return localRows.find((o) => o.id.trim().toUpperCase() === cleanId) ?? null;
+  }, []);
+
+  // Handle return redirect from Ziina or Tabby checkout (?ziina=... or ?tabby=...&order=RIOX-XXXX)
+  useEffect(() => {
+    const ziinaState = searchParams.get('ziina');
+    const tabbyState = searchParams.get('tabby');
+    const provider = ziinaState ? 'ziina' : tabbyState ? 'tabby' : null;
+    const rawState = ziinaState ?? tabbyState;
+    const returnedOrderId = searchParams.get('order')?.trim().toUpperCase();
+    if (!provider || !rawState || !returnedOrderId) return;
+
+    let active = true;
+
+    const handleGatewayReturn = async () => {
+      try {
+        let captureFailed = false;
+
+        if (provider === 'tabby' && rawState === 'success') {
+          const captureRes = await fetch(`${API_BASE}/api/capture-tabby-payment`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ orderId: returnedOrderId }),
+          });
+          if (!captureRes.ok) {
+            captureFailed = true;
+          }
+        }
+
+        const order = await findOrderById(returnedOrderId);
+        if (!order || !active) return;
+
+        setConfirmed(order);
+        setStep(3);
+
+        if (rawState === 'success' && !captureFailed) {
+          setError('');
+          clearCart();
+        } else if (captureFailed) {
+          setError(
+            'Tabby payment was returned, but payment capture could not be verified yet. Please contact support with your order ID.',
+          );
+        } else if (provider === 'ziina') {
+          setError('Ziina payment was cancelled. Your order remains unpaid until payment is completed.');
+        } else {
+          setError('Tabby payment was cancelled or declined. Your order remains unpaid until payment is completed.');
+        }
+      } catch (e) {
+        console.error(`Failed to handle ${provider} return:`, e);
+        if (active) {
+          setError('Could not verify your payment status. Please refresh or contact support.');
+        }
+      }
+    };
+
+    handleGatewayReturn();
+    return () => {
+      active = false;
+    };
+  }, [searchParams, findOrderById, clearCart]);
+
+  const deliveryFee = useMemo(
+    () =>
+      calculateDeliveryFee({
+        region,
+        subtotal,
+        districtOrEmirate: area,
+      }),
+    [region, subtotal, area],
+  );
+
+  const total = subtotal + deliveryFee;
+  const currency = region === 'UAE' ? 'AED' : 'LKR';
+  const tabbyAmount = currency === 'AED' ? total / 4 : 0;
+
+  /* ─── Strict field validation ─── */
+  type FieldKey = 'name' | 'phone' | 'area' | 'address';
+  const [touched, setTouched] = useState<Record<FieldKey, boolean>>({
+    name: false, phone: false, area: false, address: false,
+  });
+
+  const validateField = (key: FieldKey): string => {
+    switch (key) {
+      case 'name': {
+        const v = name.trim();
+        if (!v) return 'Full name is required.';
+        if (!/^[A-Za-zÀ-ÿ' .-]+$/.test(v) || (v.match(/[A-Za-z]/g) ?? []).length < 3)
+          return 'Enter your full name (at least 3 letters, no numbers).';
+        return '';
+      }
+      case 'phone': {
+        const v = phone.trim();
+        if (!v) return 'Mobile number is required.';
+        const ok =
+          region === 'SL'
+            ? /^07\d{8}$/.test(v) || /^\+947\d{8}$/.test(v)
+            : /^05\d{8}$/.test(v) || /^\+9715\d{8}$/.test(v);
+        if (!ok)
+          return region === 'SL'
+            ? 'Enter a valid Sri Lankan mobile: 07XXXXXXXX or +947XXXXXXXX.'
+            : 'Enter a valid UAE mobile: 05XXXXXXXX or +9715XXXXXXXX.';
+        return '';
+      }
+      case 'area':
+        return area ? '' : region === 'UAE' ? 'Please select your Emirate.' : 'Please select your District.';
+      case 'address': {
+        const v = address.trim();
+        if (!v) return 'Delivery address is required.';
+        if (v.length < 10) return 'Address is too short — include street, house or building details.';
+        return '';
+      }
+    }
+  };
+
+  const fieldErrors: Record<FieldKey, string> = {
+    name: validateField('name'),
+    phone: validateField('phone'),
+    area: validateField('area'),
+    address: validateField('address'),
+  };
+  const showError = (k: FieldKey) => touched[k] && !!fieldErrors[k];
+  const deliveryValid = Object.values(fieldErrors).every((e) => !e);
+
+  const accountSignIn = async () => {
+    if (!auth) { setAuthError('Connect Firebase keys in src/firebase.ts to enable accounts.'); return; }
+    setAuthBusy(true);
+    setAuthError('');
+    try {
+      if (registerMode) {
+        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        if (cred.user?.email) setEmail(cred.user.email);
+      } else {
+        const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+        if (cred.user?.email) setEmail(cred.user.email);
+      }
+    } catch (err) {
+      const code = (err as { code?: string }).code ?? '';
+      setAuthError(
+        code.includes('email-already-in-use') ? 'Account exists — switch to sign in.'
+        : code.includes('invalid-credential') ? 'Invalid email or password.'
+        : code.includes('weak-password') ? 'Password must be at least 6 characters.'
+        : 'Something went wrong. Please try again.',
+      );
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const startZiina = async (order: Order): Promise<string | null> => {
+    try {
+      const cleanId = order.id.trim().toUpperCase();
+      const endpoint = `${API_BASE}/api/create-ziina-payment`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: cleanId,
+          amountAed: order.total,
+          amount: Math.round(order.total * 100),
+          currency_code: 'AED',
+          customerName: order.customerName,
+          success_url: `${window.location.origin}/checkout?ziina=success&order=${encodeURIComponent(cleanId)}`,
+          cancel_url: `${window.location.origin}/checkout?ziina=cancel&order=${encodeURIComponent(cleanId)}`,
+        }),
+      });
+      if (!res.ok) throw new Error(`Ziina request failed (${res.status})`);
+      const data = (await res.json()) as { redirect_url?: string; id?: string };
+      return data.redirect_url ?? (data.id ? `https://pay.ziina.com/${data.id}` : null);
+    } catch {
+      return null;
+    }
+  };
+
+  // Initial Firestore payload keeps status == 'Pending' and paymentStatus in ['Unpaid', 'PaymentLinkPending']
+  // to strictly satisfy Firestore security rules on create.
+  const finalizeOrder = async (order: Order): Promise<boolean> => {
+    setError('');
+    setModalError('');
+    const resolvedEmail = (email.trim() || auth?.currentUser?.email) || undefined;
+    try {
+      await createOrder(order, resolvedEmail);
+      setConfirmed(order);
+      clearCart();
+      setStep(3);
+      return true;
+    } catch (e) {
+      console.error(e);
+      const msg = 'Could not save your order to the database. Please check connection and try again.';
+      setError(msg);
+      setModalError(msg);
+      return false;
+    }
+  };
+
+  const handleConfirmWebsiteGatewayPayment = async () => {
+    if (!pendingOrder || !gatewayModal || gatewayBusy) return;
+    setGatewayBusy(true);
+    setError('');
+    setModalError('');
+    try {
+      if (gatewayModal === 'ziina') {
+        const saved = await finalizeOrder(pendingOrder);
+        if (!saved) return;
+
+        const url = await startZiina(pendingOrder);
+        if (!url) {
+          const msg = 'Could not launch Ziina payment link. Ensure backend server (/api/create-ziina-payment) is running.';
+          setError(msg);
+          setModalError(msg);
+          return;
+        }
+
+        setZiinaRedirect(url);
+        setGatewayModal(null);
+        setPendingOrder(null);
+        window.location.assign(url);
+        return;
+      }
+
+      // Tabby order is recorded directly on the website without requiring API keys
+      const saved = await finalizeOrder(pendingOrder);
+      if (!saved) return;
+
+      setGatewayModal(null);
+      setPendingOrder(null);
+    } finally {
+      setGatewayBusy(false);
+    }
+  };
+
+  const placeOrder = async () => {
+    setTouched({ name: true, phone: true, area: true, address: true });
+    setError('');
+    setModalError('');
+    if (cart.length === 0 || subtotal <= 0) {
+      setError('Your bag is empty. Please add at least one item before placing an order.');
+      return;
+    }
+    if (!deliveryValid) {
+      setError('Please correct the highlighted fields before placing your order.');
+      return;
+    }
+    setPlacing(true);
+    const suffix = `${Date.now().toString(36).toUpperCase().slice(-4)}${Math.floor(10 + Math.random() * 90)}`;
+    const id = `RIOX-${suffix}`;
+    const items: OrderItem[] = cart.map((i) => ({
+      perfumeId: i.perfumeId, name: i.name, size: i.size, qty: i.qty, unitPrice: i.unitPrice,
+    }));
+    const activePayment: PaymentKey = region === 'SL' ? 'cod' : payment;
+    const order: Order = {
+      id,
+      region,
+      status: 'Pending',
+      customerName: name.trim(),
+      phone: phone.trim(),
+      addressLine: address.trim(),
+      emirateOrDistrict: area,
+      items,
+      subtotal,
+      deliveryFee,
+      total,
+      currency,
+      paymentMethod:
+        activePayment === 'ziina' ? 'Ziina (Card / Apple Pay)'
+        : activePayment === 'tabby' ? 'Tabby — 4 Interest-Free Payments'
+        : 'Cash on Delivery',
+      paymentStatus:
+        activePayment === 'ziina' || activePayment === 'tabby'
+          ? 'PaymentLinkPending'
+          : 'Unpaid',
+      giftBox,
+      engravingNote: giftBox && engraving.trim() ? engraving.trim() : undefined,
+      createdAt: Date.now(),
+    };
+
+    try {
+      if (activePayment === 'ziina' || activePayment === 'tabby') {
+        setPendingOrder(order);
+        setGatewayModal(activePayment);
+        return;
+      }
+
+      await finalizeOrder(order);
+    } finally {
+      setPlacing(false);
+    }
+  };
+
+  const stepCls = (n: number) =>
+    `flex items-center gap-2 ${step >= n ? 'text-gold' : 'text-ivory/35'}`;
+  const stepDot = (n: number) =>
+    `flex h-7 w-7 items-center justify-center rounded-full border text-xs font-semibold ${
+      step >= n ? 'border-gold bg-gold/15 text-gold' : 'border-ivory/20 text-ivory/35'
+    }`;
+
+  /* ─── Confirmation (step 3) ─── */
+  if (confirmed) {
+    const isCod = confirmed.paymentMethod === 'Cash on Delivery';
+    const waNumber = confirmed.region === 'UAE' ? UAE_COD_WHATSAPP : getWhatsAppNumberForRegion(confirmed.region);
+    const waText = encodeURIComponent(
+      `Hello RIOX Parfumerie, I would like to confirm my Cash on Delivery order:\n\n` +
+      `Order ID: ${confirmed.id}\nName: ${confirmed.customerName}\nPhone: ${confirmed.phone}\n` +
+      `Delivery: ${confirmed.emirateOrDistrict}, ${confirmed.addressLine}\n\n` +
+      confirmed.items
+        .map((i) => `• ${i.name} (${i.size === 'discovery' ? 'Discovery Set' : i.size}) × ${i.qty} — ${confirmed.currency === 'AED' ? 'AED ' : 'Rs. '}${(i.unitPrice * i.qty).toLocaleString()}`)
+        .join('\n') +
+      `\n\nSubtotal: ${confirmed.currency === 'AED' ? 'AED ' : 'Rs. '}${confirmed.subtotal.toLocaleString()}` +
+      `\nDelivery: ${confirmed.deliveryFee === 0 ? 'FREE' : confirmed.currency === 'AED' ? 'AED ' + confirmed.deliveryFee : 'Rs. ' + confirmed.deliveryFee}` +
+      `\nTotal: ${confirmed.currency === 'AED' ? 'AED ' : 'Rs. '}${confirmed.total.toLocaleString()}` +
+      `\nPayment: ${confirmed.paymentMethod}` +
+      (confirmed.giftBox ? `\nGift box: Yes${confirmed.engravingNote ? ` (engraving: "${confirmed.engravingNote}")` : ''}` : ''),
+    );
+
+    return (
+      <div className="min-h-screen bg-obsidian pt-28 pb-20 px-4">
+        <div className="max-w-xl mx-auto text-center space-y-6 animate-fade-in-up">
+          <CheckCircle2 size={64} className="mx-auto text-gold" strokeWidth={1.2} />
+          <h1 className="font-serif text-4xl sm:text-5xl text-ivory">Order Confirmed</h1>
+          <p className="text-ivory/60">
+            Your reference is <span className="font-serif text-2xl text-gold">{confirmed.id}</span>.
+            Keep it to track your order from the header.
+          </p>
+
+          {error && (
+            <p className="rounded-xl border border-amber-400/35 bg-amber-500/10 p-3 text-xs text-amber-200">
+              {error}
+            </p>
+          )}
+
+          <div className="rounded-2xl bg-velvet border border-[#D4AF37]/20 p-6 text-left space-y-2 text-sm">
+            {confirmed.items.map((i, idx) => (
+              <div key={idx} className="flex justify-between text-ivory/80">
+                <span>{i.name} ({i.size === 'discovery' ? 'Discovery Set' : i.size}) × {i.qty}</span>
+                <span>{format(i.unitPrice * i.qty, i.unitPrice * i.qty)}</span>
+              </div>
+            ))}
+            <div className="flex justify-between text-ivory/60 pt-2 border-t border-[#D4AF37]/10">
+              <span>Payment Method</span>
+              <span className="text-champagne">{confirmed.paymentMethod}</span>
+            </div>
+            <div className="flex justify-between text-ivory/60">
+              <span>Payment Status</span>
+              <span className="text-champagne">{confirmed.paymentStatus ?? 'Unpaid'}</span>
+            </div>
+            <div className="flex justify-between text-ivory/60">
+              <span>Delivery</span>
+              <span>{confirmed.deliveryFee === 0 ? 'Complimentary' : format(confirmed.deliveryFee, confirmed.deliveryFee)}</span>
+            </div>
+            <div className="flex justify-between text-gold font-semibold pt-1 border-t border-[#D4AF37]/10">
+              <span>Total</span><span>{format(confirmed.total, confirmed.total)}</span>
+            </div>
+          </div>
+
+          {ziinaRedirect && (
+            <a
+              href={ziinaRedirect}
+              className="block rounded-xl border border-gold/40 bg-gold/10 p-4 text-sm text-champagne hover:bg-gold/15 transition-colors"
+            >
+              Continue to Ziina Secure Checkout — Apple Pay / Visa / Mastercard →
+            </a>
+          )}
+
+          {isCod && (
+            <a
+              href={`https://wa.me/${waNumber}?text=${waText}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center justify-center gap-2 w-full rounded-full bg-gradient-to-r from-gold to-champagne py-4 text-sm font-semibold text-obsidian transition-all hover:shadow-[0_0_35px_rgba(212,175,55,0.4)]"
+            >
+              {confirmed.region === 'UAE'
+                ? 'Confirm COD Order via Dubai WhatsApp (+971 56 850 3293)'
+                : 'Confirm COD Order via Sri Lanka WhatsApp'}
+            </a>
+          )}
+
+          <div className="flex items-center justify-center gap-6 pt-2">
+            <Link to="/" className="text-xs uppercase tracking-wider text-ivory/50 hover:text-gold transition-colors">
+              Return to the Boutique
+            </Link>
+            {isFirebaseConfigured && (
+              <Link to="/account" className="text-xs uppercase tracking-wider text-gold hover:text-champagne transition-colors">
+                View My Orders
+              </Link>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ─── Empty cart ─── */
+  if (cart.length === 0) {
+    return (
+      <div className="min-h-screen bg-obsidian pt-28 pb-20 px-4 text-center space-y-4">
+        <h1 className="font-serif text-3xl text-ivory">Your bag is empty</h1>
+        <button
+          onClick={() => navigate('/')}
+          className="text-xs uppercase tracking-wider text-gold hover:text-champagne"
+        >
+          ← Return to the Collection
+        </button>
+      </div>
+    );
+  }
+
+  const inputCls =
+    'w-full rounded-lg border border-[#D4AF37]/25 bg-obsidian/60 px-4 py-2.5 text-sm text-white placeholder:text-ivory/30 focus:border-[#F5D061] focus:ring-2 focus:ring-[#F5D061]/30 transition-all focus:outline-none';
+  const labelCls = 'block text-xs uppercase tracking-wider text-white/80 mb-1.5';
+  const fieldCls = (invalid: boolean) =>
+    invalid
+      ? 'w-full rounded-lg border border-red-500/70 bg-obsidian/60 px-4 py-2.5 text-sm text-white placeholder:text-ivory/30 focus:border-red-500 focus:ring-2 focus:ring-red-500/25 transition-all focus:outline-none'
+      : inputCls;
+
+  const payCards: { key: PaymentKey; icon: typeof CreditCard; title: string; desc: string }[] =
+    region === 'UAE'
+      ? [
+          { key: 'ziina', icon: CreditCard, title: 'Ziina', desc: 'Apple Pay / Visa / Mastercard — website checkout' },
+          { key: 'tabby', icon: Landmark, title: 'Tabby — 4 Interest-Free Payments', desc: `4 × AED ${tabbyAmount.toFixed(2)} · website installment checkout` },
+          { key: 'cod', icon: Banknote, title: 'Cash on Delivery', desc: 'Confirm via WhatsApp (+971 56 850 3293) & pay courier upon arrival' },
+        ]
+      : [
+          { key: 'cod', icon: Banknote, title: 'Cash on Delivery', desc: 'Pay cash upon delivery across Sri Lanka' },
+        ];
+
+  return (
+    <div className="min-h-screen bg-obsidian pt-28 pb-20 px-4">
+      <div className="max-w-5xl mx-auto">
+        <button
+          onClick={() => navigate('/')}
+          className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-ivory/50 hover:text-gold transition-colors mb-8"
+        >
+          <ArrowLeft size={14} /> Continue Shopping
+        </button>
+
+        {/* Stepper */}
+        <div className="flex items-center gap-6 mb-10">
+          {([1, 2] as const).map((n) => (
+            <button key={n} onClick={() => n < step && setStep(n as 1 | 2)} className={stepCls(n)}>
+              <span className={stepDot(n)}>{step > n ? <Check size={13} /> : n}</span>
+              <span className="text-xs uppercase tracking-wider">
+                {n === 1 ? 'Delivery' : 'Payment'}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <h1 className="font-serif text-4xl sm:text-5xl text-ivory mb-2">
+          {step === 1 ? 'Delivery Details' : 'Payment'}
+        </h1>
+        <p className="text-sm text-ivory/50 mb-10">
+          {region === 'UAE'
+            ? 'Delivering across all 7 Emirates from our Dubai atelier.'
+            : 'Delivering island-wide to all 25 districts from our Colombo atelier.'}
+        </p>
+
+        <div className="grid lg:grid-cols-[1.2fr_1fr] gap-10">
+          <div className="space-y-8">
+            {step === 1 && (
+              <>
+                <section className="rounded-2xl bg-velvet border border-[#D4AF37]/15 p-6 space-y-4">
+                  <div className="flex gap-3">
+                    <button
+                      onClick={() => setAccountMode('guest')}
+                      className={`flex-1 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-left transition-all ${
+                        accountMode === 'guest' ? 'border-gold bg-gold/10' : 'border-[#D4AF37]/15 hover:border-[#D4AF37]/40'
+                      }`}
+                    >
+                      <UserX size={18} className={accountMode === 'guest' ? 'text-gold' : 'text-ivory/40'} />
+                      <div>
+                        <p className="text-sm font-medium text-ivory">Guest Checkout</p>
+                        <p className="text-xs text-ivory/50">Fastest — no account needed</p>
+                      </div>
+                    </button>
+                    <button
+                      onClick={() => setAccountMode('auth')}
+                      className={`flex-1 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-left transition-all ${
+                        accountMode === 'auth' ? 'border-gold bg-gold/10' : 'border-[#D4AF37]/15 hover:border-[#D4AF37]/40'
+                      }`}
+                    >
+                      <User size={18} className={accountMode === 'auth' ? 'text-gold' : 'text-ivory/40'} />
+                      <div>
+                        <p className="text-sm font-medium text-ivory">Sign In / Register</p>
+                        <p className="text-xs text-ivory/50">Save orders to your account</p>
+                      </div>
+                    </button>
+                  </div>
+
+                  {accountMode === 'auth' && (
+                    <div className="space-y-3 pt-1">
+                      <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" className={inputCls} />
+                      <div className="grid grid-cols-[1fr_auto] gap-2">
+                        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (min 6 characters)" className={inputCls} />
+                        <button
+                          type="button"
+                          onClick={accountSignIn}
+                          disabled={authBusy || !email.trim() || password.length < 6}
+                          className="rounded-lg border border-gold/40 px-4 text-xs font-medium text-champagne hover:bg-gold/10 transition-colors disabled:opacity-40"
+                        >
+                          {authBusy ? <Loader2 size={14} className="animate-spin" /> : 'Continue'}
+                        </button>
+                      </div>
+                      {authError && <p className="text-xs text-red-400">{authError}</p>}
+                      <button
+                        type="button"
+                        onClick={() => { setRegisterMode(!registerMode); setAuthError(''); }}
+                        className="text-xs text-gold hover:text-champagne transition-colors"
+                      >
+                        {registerMode ? 'Already have an account? Sign in' : 'New client? Create an account'}
+                      </button>
+                    </div>
+                  )}
+                </section>
+
+                <section className="relative overflow-hidden rounded-2xl bg-velvet border border-[#F5D061]/25 p-6 space-y-4 spotlight-gold">
+                  <h2 className="font-serif text-xl text-white">Where should we deliver?</h2>
+                  <div>
+                    <label className={labelCls}>Full Name</label>
+                    <input
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      onBlur={() => setTouched((t) => ({ ...t, name: true }))}
+                      placeholder="Your full name"
+                      className={fieldCls(showError('name'))}
+                    />
+                    {showError('name') && <p className="mt-1.5 text-xs text-red-400">{fieldErrors.name}</p>}
+                  </div>
+                  <div>
+                    <label className={labelCls}>{region === 'UAE' ? 'UAE Mobile (+971)' : 'Sri Lankan Mobile (+94)'}</label>
+                    <input
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      onBlur={() => setTouched((t) => ({ ...t, phone: true }))}
+                      placeholder={region === 'UAE' ? '05X XXX XXXX or +9715X…' : '07X XXX XXXX or +947X…'}
+                      className={fieldCls(showError('phone'))}
+                    />
+                    {showError('phone') && <p className="mt-1.5 text-xs text-red-400">{fieldErrors.phone}</p>}
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className={labelCls}>{region === 'UAE' ? 'Emirate' : 'District'}</label>
+                      <select
+                        value={area}
+                        onChange={(e) => setArea(e.target.value)}
+                        onBlur={() => setTouched((t) => ({ ...t, area: true }))}
+                        className={fieldCls(showError('area'))}
+                      >
+                        <option value="">Select…</option>
+                        {(region === 'UAE' ? EMIRATES : SL_DISTRICTS).map((a) => (
+                          <option key={a} value={a}>{a}</option>
+                        ))}
+                      </select>
+                      {showError('area') && <p className="mt-1.5 text-xs text-red-400">{fieldErrors.area}</p>}
+                    </div>
+                    <div>
+                      <label className={labelCls}>
+                        {region === 'UAE' ? 'Street / Building / Villa' : 'Delivery Address'}
+                      </label>
+                      <input
+                        value={address}
+                        onChange={(e) => setAddress(e.target.value)}
+                        onBlur={() => setTouched((t) => ({ ...t, address: true }))}
+                        placeholder="Street, building, flat…"
+                        className={fieldCls(showError('address'))}
+                      />
+                      {showError('address') && <p className="mt-1.5 text-xs text-red-400">{fieldErrors.address}</p>}
+                    </div>
+                  </div>
+                </section>
+              </>
+            )}
+
+            {step === 2 && (
+              <section className="rounded-2xl bg-velvet border border-[#D4AF37]/15 p-6 space-y-4">
+                <h2 className="font-serif text-xl text-champagne">Payment Method</h2>
+                {payCards.map(({ key, icon: Icon, title, desc }) => (
+                  <div key={key}>
+                    <button
+                      type="button"
+                      onClick={() => setPayment(key)}
+                      className={`w-full flex items-center gap-4 rounded-xl border px-4 py-3.5 text-left transition-all ${
+                        payment === key ? 'border-gold bg-gold/10' : 'border-[#D4AF37]/15 hover:border-[#D4AF37]/40'
+                      }`}
+                    >
+                      <Icon size={20} className={payment === key ? 'text-gold' : 'text-ivory/40'} />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium text-ivory">{title}</p>
+                        <p className="text-xs text-ivory/50">{desc}</p>
+                      </div>
+                      <span className={`h-4 w-4 rounded-full border-2 ${payment === key ? 'border-gold bg-gold' : 'border-ivory/25'}`} />
+                    </button>
+                    {key === 'tabby' && payment === 'tabby' && (
+                      <div className="mx-2 mt-2 grid grid-cols-4 gap-2">
+                        {[1, 2, 3, 4].map((n) => (
+                          <div key={n} className="rounded-lg border border-[#D4AF37]/20 bg-obsidian/50 p-2.5 text-center">
+                            <p className="text-[9px] uppercase tracking-wider text-ivory/40">{n === 1 ? 'Today' : `Month ${n}`}</p>
+                            <p className="text-xs text-champagne font-semibold">AED {tabbyAmount.toFixed(2)}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {key === 'cod' && region === 'UAE' && payment === 'cod' && (
+                      <div className="mx-2 mt-2 rounded-lg border border-[#D4AF37]/20 bg-obsidian/50 p-3 text-xs text-ivory/75 flex flex-wrap items-center justify-between gap-2">
+                        <span>Dubai COD WhatsApp: <strong className="text-champagne">+971 56 850 3293</strong></span>
+                        <a
+                          href={`https://wa.me/${UAE_COD_WHATSAPP}?text=${encodeURIComponent(
+                            'Hello RIOX Parfumerie, I would like to confirm my UAE Cash on Delivery order.',
+                          )}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-gold underline hover:text-champagne"
+                        >
+                          Message Now →
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                ))}
+                {error && <p className="text-xs text-red-400">{error}</p>}
+              </section>
+            )}
+          </div>
+
+          {/* Summary */}
+          <aside className="lg:sticky lg:top-24 h-fit rounded-2xl bg-[#141418] border border-[#F5D061]/25 p-6 space-y-4">
+            <h2 className="font-serif text-xl text-white">Order Summary</h2>
+            {cart.map((i) => (
+              <div key={`${i.perfumeId}-${i.size}`} className="flex gap-3 items-center">
+                <img src={i.image} alt="" className="h-14 w-11 rounded-md object-cover" />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-ivory truncate">{i.name}</p>
+                  <p className="text-[10px] uppercase tracking-wider text-ivory/40">
+                    {i.size === 'discovery' ? 'Discovery Set' : i.size} × {i.qty}
+                  </p>
+                </div>
+                <span className="text-sm text-white font-medium">{format(i.unitPrice * i.qty, i.unitPrice * i.qty)}</span>
+              </div>
+            ))}
+            <div className="border-t border-[#D4AF37]/10 pt-3 space-y-1.5 text-sm">
+              <div className="flex justify-between text-ivory/60">
+                <span>Subtotal</span><span>{format(subtotal, subtotal)}</span>
+              </div>
+              <div className="flex justify-between text-ivory/60">
+                <span>Delivery</span>
+                <span>{deliveryFee === 0 ? <span className="text-gold">Complimentary</span> : format(deliveryFee, deliveryFee)}</span>
+              </div>
+              <div className="flex justify-between pt-2 border-t border-[#D4AF37]/10 text-base font-semibold">
+                <span className="text-white">Total ({currency})</span><span className="text-gold-foil">{format(total, total)}</span>
+              </div>
+            </div>
+
+            {giftBox && (
+              <p className="flex items-center gap-2 text-xs text-ivory/60">
+                <Gift size={13} className="text-gold" /> Luxury gift box included
+                {engraving ? ` — "${engraving}"` : ''}
+              </p>
+            )}
+
+            {step === 1 && error && <p className="text-xs text-red-400">{error}</p>}
+
+            {step === 1 ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setTouched({ name: true, phone: true, area: true, address: true });
+                  if (deliveryValid) setStep(2);
+                  else setError('Please correct the highlighted fields to continue.');
+                }}
+                className="btn-gold-sweep w-full flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#F5D061] via-gold to-[#B8860B] py-3.5 text-sm font-semibold text-obsidian transition-all hover:shadow-[0_0_30px_rgba(212,175,55,0.45)]"
+              >
+                Continue to Payment <ArrowRight size={15} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={placeOrder}
+                disabled={placing}
+                className="btn-gold-sweep w-full flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#F5D061] via-gold to-[#B8860B] py-3.5 text-sm font-semibold text-obsidian transition-all hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
+              >
+                {placing && <Loader2 size={16} className="animate-spin" />}
+                Place Order — {format(total, total)}
+              </button>
+            )}
+            <p className="text-center text-[10px] text-ivory/40">
+              By placing this order you agree to our{' '}
+              <Link to={LEGAL_ROUTES.termsAndConditions} className="underline hover:text-gold">
+                Terms
+              </Link>{' '}
+              &amp;{' '}
+              <Link to={LEGAL_ROUTES.refundAndReturnPolicy} className="underline hover:text-gold">
+                Refund Policy
+              </Link>
+              .
+            </p>
+          </aside>
+        </div>
+      </div>
+
+      {/* Website-Internal Ziina / Tabby Checkout Modal (No WhatsApp Redirect) */}
+      <Modal
+        open={gatewayModal !== null}
+        onClose={() => {
+          if (!gatewayBusy) {
+            setGatewayModal(null);
+            setModalError('');
+          }
+        }}
+        title={gatewayModal === 'ziina' ? 'Ziina Website Checkout' : 'Tabby 4-Payment Checkout'}
+      >
+        {pendingOrder && gatewayModal && (
+          <div className="space-y-4 text-sm">
+            <div className="rounded-xl border border-[#D4AF37]/25 bg-obsidian/60 p-4 space-y-1.5">
+              <div className="flex justify-between text-ivory/70">
+                <span>Order Reference</span>
+                <span className="text-champagne font-semibold">{pendingOrder.id}</span>
+              </div>
+              <div className="flex justify-between text-ivory/70">
+                <span>Amount Due</span>
+                <span className="text-gold font-semibold">{format(pendingOrder.total, pendingOrder.total)}</span>
+              </div>
+              {gatewayModal === 'tabby' && (
+                <p className="text-xs text-ivory/55 pt-1">
+                  4 interest-free installments of AED {(pendingOrder.total / 4).toFixed(2)}.
+                </p>
+              )}
+            </div>
+
+            {modalError && <p className="text-xs text-red-400">{modalError}</p>}
+
+            <div className="flex items-center gap-2 text-xs text-ivory/60">
+              <ShieldCheck size={15} className="text-gold shrink-0" />
+              <span>Processed directly on the RIOX website — no WhatsApp redirect.</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleConfirmWebsiteGatewayPayment}
+              disabled={gatewayBusy}
+              className="w-full flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#F5D061] via-gold to-[#B8860B] py-3 text-sm font-semibold text-obsidian hover:brightness-110 transition-all disabled:opacity-50"
+            >
+              {gatewayBusy && <Loader2 size={15} className="animate-spin" />}
+              {gatewayModal === 'ziina'
+                ? `Complete Ziina Payment — ${format(pendingOrder.total, pendingOrder.total)}`
+                : `Confirm Tabby Plan — 4 × AED ${(pendingOrder.total / 4).toFixed(2)}`}
+            </button>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+}
