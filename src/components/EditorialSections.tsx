@@ -437,9 +437,13 @@ export function NotesMaterials() {
             ))}
           </ul>
         </Reveal>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="flex lg:grid lg:grid-cols-2 overflow-x-auto lg:overflow-visible snap-x snap-mandatory gap-3 lg:gap-4 pb-2 lg:pb-0 no-scrollbar">
           {MATERIALS.map((m, i) => (
-            <Reveal key={m.label} delay={i * 120} className={i % 2 === 1 ? 'translate-y-8' : ''}>
+            <Reveal
+              key={m.label}
+              delay={i * 120}
+              className={`shrink-0 lg:shrink w-[210px] sm:w-[240px] lg:w-auto snap-start ${i % 2 === 1 ? 'lg:translate-y-8' : ''}`}
+            >
               <div className="group relative overflow-hidden border border-[#C5A46D]/30">
                 <img
                   src={IMG(m.img, 600)}
@@ -1372,3 +1376,4 @@ export function FindYourSignature() {
 
 /* â”€â”€â”€ Family icon map used by the ivory grid â”€â”€â”€ */
 export const FAMILY_ICONS = { Droplet, Flower2, Citrus, Gem } as const;
+
