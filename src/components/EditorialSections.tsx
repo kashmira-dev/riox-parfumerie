@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '@/context/StoreContext';
 import { getPerfumes, uploadImage } from '@/services/dataService';
 import {
@@ -63,7 +63,7 @@ function resolveSizeAndPrice(
   };
 }
 
-/* ─── Section 2 — Signature Collection (Crisp White Editorial Cards + Glass View Button) ─── */
+/* â”€â”€â”€ Section 2 â€” Signature Collection (Crisp White Editorial Cards + Glass View Button) â”€â”€â”€ */
 interface SignatureCarouselProps {
   excludeIds?: string[];
 }
@@ -174,14 +174,14 @@ export function SignatureCarousel({ excludeIds = [] }: SignatureCarouselProps) {
                         {p.name}
                       </h3>
                       <span className="shrink-0 font-serif text-lg font-medium text-[#9A7215] group-hover:text-[#B8860B] transition-colors duration-200">
-                        {price !== undefined ? format(price, price) : '—'}
+                        {price !== undefined ? format(price, price) : 'â€”'}
                       </span>
                     </div>
                     <p className="mt-1 text-xs text-stone-600 line-clamp-2 leading-relaxed">
                       {p.subtitle}
                     </p>
                     <p className="mt-2 text-[10px] uppercase tracking-[0.2em] text-stone-500">
-                      {catLabel} · {defaultSize === 'discovery' ? 'Set' : defaultSize} · {region === 'UAE' ? 'AED' : 'LKR'}
+                      {catLabel} Â· {defaultSize === 'discovery' ? 'Set' : defaultSize} Â· {region === 'UAE' ? 'AED' : 'LKR'}
                     </p>
                   </div>
 
@@ -196,7 +196,7 @@ export function SignatureCarousel({ excludeIds = [] }: SignatureCarouselProps) {
                     >
                       <span className="pointer-events-none absolute inset-y-0 -left-full w-1/2 -skew-x-25 bg-gradient-to-r from-transparent via-white/85 to-transparent transition-transform duration-700 ease-out group-hover/btn:translate-x-[350%]" />
                       <span className="relative z-10">
-                        {soldOut ? 'Sold Out · View' : 'View'}
+                        {soldOut ? 'Sold Out Â· View' : 'View'}
                       </span>
                     </button>
                   </div>
@@ -212,35 +212,35 @@ export function SignatureCarousel({ excludeIds = [] }: SignatureCarouselProps) {
   );
 }
 
-/* ─── Section 3 — The Perfume in Motion ─── */
+/* â”€â”€â”€ Section 3 â€” The Perfume in Motion â”€â”€â”€ */
 const OLFACTORY_STAGES = [
   {
-    id: '01 · Opening',
+    id: '01 Â· Opening',
     title: 'Saffron & Crimson Rose',
     detail: 'Spiced Persian saffron threads and dew-kissed Damask rose petals ignite on warm skin within seconds.',
     notes: ['Persian Saffron', 'Damask Rose', 'Wild Honey'],
     projection: 'Intimate Radiance',
-    hours: '0 – 2 HRS',
+    hours: '0 â€“ 2 HRS',
     auraColor: 'rgba(247, 231, 206, 0.24)',
     ringScale: 'scale-90',
   },
   {
-    id: '02 · Heart',
+    id: '02 Â· Heart',
     title: 'Velvet Amber & Labdanum',
     detail: 'A molten heart of golden amber resin and nocturnal jasmine wraps the silhouette in magnetic warmth.',
     notes: ['Golden Amber', 'Nocturnal Jasmine', 'Labdanum'],
     projection: 'Magnetic Sillage',
-    hours: '2 – 6 HRS',
+    hours: '2 â€“ 6 HRS',
     auraColor: 'rgba(212, 175, 55, 0.30)',
     ringScale: 'scale-100',
   },
   {
-    id: '03 · Sillage',
+    id: '03 Â· Sillage',
     title: 'Aged Oud & Smoked Resin',
     detail: 'Deep Cambodian agarwood and dark cedar anchor an unforgettable trail lasting well beyond midnight.',
     notes: ['Cambodian Oud', 'Smoked Cedar', 'Black Resin'],
     projection: '14H+ Royal Trail',
-    hours: '6 – 14+ HRS',
+    hours: '6 â€“ 14+ HRS',
     auraColor: 'rgba(184, 134, 11, 0.38)',
     ringScale: 'scale-110',
   },
@@ -280,7 +280,7 @@ export function PerfumeInMotion() {
       >
         <img
           src={motionBg}
-          alt="RIOX Majestic — Olfactory Composition"
+          alt="RIOX Majestic â€” Olfactory Composition"
           className="h-full w-full object-cover object-[58%_85%] scale-[1.02] origin-[55%_85%] brightness-110 contrast-110 saturate-115"
         />
         <div
@@ -310,7 +310,7 @@ export function PerfumeInMotion() {
               style={{ fontFamily: "'Montserrat', 'Poppins', sans-serif" }}
               className="text-[10px] sm:text-[10.5px] uppercase tracking-[0.42em] text-[#E6D0A1] font-medium"
             >
-              Olfactory Pyramid · Interactive Sillage
+              Olfactory Pyramid Â· Interactive Sillage
             </p>
 
             <h2
@@ -330,7 +330,7 @@ export function PerfumeInMotion() {
               style={{ fontFamily: "'Poppins', 'Montserrat', sans-serif" }}
               className="mt-2.5 text-[#F9F6F0]/85 text-xs sm:text-sm leading-relaxed font-light"
             >
-              Trace how RIOX evolves across three sensory acts — from luminous first mist to
+              Trace how RIOX evolves across three sensory acts â€” from luminous first mist to
               lingering midnight sillage.
             </p>
 
@@ -382,7 +382,7 @@ export function PerfumeInMotion() {
                     key={note}
                     className="px-2.5 py-0.5 rounded-full border border-white/15 bg-white/[0.04] text-[9.5px] tracking-wider text-[#F7E7CE]"
                   >
-                    ✦ {note}
+                    âœ¦ {note}
                   </span>
                 ))}
               </div>
@@ -406,7 +406,7 @@ export function PerfumeInMotion() {
   );
 }
 
-/* ─── Section 4 — Notes & Materials ─── */
+/* â”€â”€â”€ Section 4 â€” Notes & Materials â”€â”€â”€ */
 const MATERIALS = [
   { img: 'photo-1550684848-fac1c5b4e853', label: 'Raw Oud', note: 'Assam & Cambodi agarwood' },
   { img: 'photo-1532336414038-cf19250c5757', label: 'Damask Rose', note: 'Absolute, Grasse' },
@@ -425,7 +425,7 @@ export function NotesMaterials() {
           </h2>
           <div className="mt-7 h-px w-24 bg-gradient-to-r from-[#C5A46D] to-transparent" />
           <p className="mt-8 text-softwhite/70 leading-relaxed max-w-lg">
-            Luxury raw materials only: raw oud, aged amber resin, Damask rose and warm spices —
+            Luxury raw materials only: raw oud, aged amber resin, Damask rose and warm spices â€”
             sourced at origin, rested in steel, and weighed by hand. Nothing synthetic hides in
             the shadow of a beautiful name.
           </p>
@@ -461,7 +461,7 @@ export function NotesMaterials() {
   );
 }
 
-/* ─── Section 6 — The RIOX Signature Interactive Podium Stage ─── */
+/* â”€â”€â”€ Section 6 â€” The RIOX Signature Interactive Podium Stage â”€â”€â”€ */
 export function RioxSignatureBanner() {
   const { format, currency } = useStore();
   const [perfumes, setPerfumes] = useState<Perfume[]>([]);
@@ -593,7 +593,7 @@ export function RioxSignatureBanner() {
                     className="btn-gold-gradient btn-gold-sweep px-7 py-3 text-[10px] font-semibold uppercase tracking-[0.22em] shadow-[0_10px_28px_rgba(212,175,55,0.35)]"
                   >
                     Inspect {featured.name}
-                    {featuredPrice !== undefined ? ` · ${format(featuredPrice, featuredPrice)}` : ''}
+                    {featuredPrice !== undefined ? ` Â· ${format(featuredPrice, featuredPrice)}` : ''}
                   </button>
                 )}
                 <a
@@ -613,18 +613,18 @@ export function RioxSignatureBanner() {
   );
 }
 
-/* ─── Atelier reels + Firestore Live-Synced Customer Photo & Comment Display ─── */
+/* â”€â”€â”€ Atelier reels + Firestore Live-Synced Customer Photo & Comment Display â”€â”€â”€ */
 const REELS = [
   {
     video: reel1Video,
     poster: IMG('photo-1541643600914-78b084683601', 600),
-    label: 'Noir Oud — Unboxing',
+    label: 'Noir Oud â€” Unboxing',
     pinUrl: 'https://www.pinterest.com/pin/1085719422750151060/',
   },
   {
     video: reel2Video,
     poster: IMG('photo-1588405748880-12d1d2a59f75', 600),
-    label: 'The Atelier — Dubai',
+    label: 'The Atelier â€” Dubai',
     pinUrl: 'https://www.pinterest.com/pin/897764506986072057/',
   },
   {
@@ -772,7 +772,7 @@ export function Atelier() {
             <div className="flex items-center gap-2.5">
               <span className="h-px w-8 bg-[#B5945B]" />
               <p className="text-[10.5px] uppercase tracking-[0.4em] text-[#9A7B45] font-medium">
-                Client Impressions · Verified Collectors
+                Client Impressions Â· Verified Collectors
               </p>
             </div>
             <h3 className="mt-2.5 font-serif text-3xl sm:text-4xl text-[#12100E]">
@@ -810,13 +810,13 @@ export function Atelier() {
             className={
               shouldScroll
                 ? 'flex w-max gap-6 animate-[rioxFeedbackScroll_38s_linear_infinite] group-hover:[animation-play-state:paused] px-4'
-                : 'max-w-7xl mx-auto px-4 sm:px-6 flex flex-wrap justify-center gap-6'
+                : 'max-w-7xl mx-auto px-4 sm:px-6 flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible snap-x snap-mandatory justify-start sm:justify-center gap-4 sm:gap-6 no-scrollbar pb-2 sm:pb-0'
             }
           >
             {displayReviews.map((r, idx) => (
               <div
                 key={`${r.id}-${idx}`}
-                className="relative w-[330px] sm:w-[380px] shrink-0 rounded-2xl bg-[#FAF8F5] border border-[#E6DDD0] hover:border-[#C5A46D] p-6 shadow-[0_12px_32px_rgba(18,16,14,0.05)] hover:shadow-[0_16px_40px_rgba(181,148,91,0.18)] transition-all duration-500 flex flex-col justify-between"
+                className="relative snap-start w-[290px] sm:w-[380px] shrink-0 rounded-2xl bg-[#FAF8F5] border border-[#E6DDD0] hover:border-[#C5A46D] p-6 shadow-[0_12px_32px_rgba(18,16,14,0.05)] hover:shadow-[0_16px_40px_rgba(181,148,91,0.18)] transition-all duration-500 flex flex-col justify-between"
               >
                 <Quote size={26} className="absolute top-5 right-5 text-[#C5A46D]/25" />
 
@@ -841,7 +841,7 @@ export function Atelier() {
                         {r.name}
                       </p>
                       <p className="mt-0.5 text-[10px] uppercase tracking-[0.16em] text-[#9A7B45] flex items-center gap-1 truncate">
-                        <ShieldCheck size={11} className="shrink-0" /> Verified · {r.city}
+                        <ShieldCheck size={11} className="shrink-0" /> Verified Â· {r.city}
                       </p>
                     </div>
                   </div>
@@ -860,7 +860,7 @@ export function Atelier() {
                   </div>
 
                   <p className="mt-3.5 font-serif italic text-[17px] text-[#12100E]/85 leading-relaxed">
-                    “{r.text}”
+                    â€œ{r.text}â€
                   </p>
                 </div>
               </div>
@@ -1077,7 +1077,7 @@ export function Atelier() {
                 rel="noopener noreferrer"
                 className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#9A7B45] hover:underline"
               >
-                Pinterest ↗
+                Pinterest â†—
               </a>
             </div>
           </div>
@@ -1094,7 +1094,7 @@ export function Atelier() {
   );
 }
 
-/* ─── Section — Gift Collection (Perfume Gift Sets) ─── */
+/* â”€â”€â”€ Section â€” Gift Collection (Perfume Gift Sets) â”€â”€â”€ */
 const FALLBACK_GIFT_SETS: Perfume[] = [
   {
     id: 'gift-royal-trio-coffret',
@@ -1131,7 +1131,7 @@ const FALLBACK_GIFT_SETS: Perfume[] = [
     topNotes: ['Pink Pepper', 'Neroli', 'Mandarin'],
     heartNotes: ['Damask Rose', 'Jasmine Sambac', 'Iris'],
     baseNotes: ['Amber Resin', 'White Musk', 'Cedarwood'],
-    longevity: '10–12 Hours',
+    longevity: '10â€“12 Hours',
     sillage: 4,
     image:
       'https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?q=80&w=900&auto=format&fit=crop',
@@ -1273,7 +1273,7 @@ export function GiftCollection() {
                           {item.name}
                         </h3>
                         <span className="shrink-0 font-serif text-xl text-[#E6D0A1]">
-                          {price !== undefined ? format(price, price) : '—'}
+                          {price !== undefined ? format(price, price) : 'â€”'}
                         </span>
                       </div>
 
@@ -1282,7 +1282,7 @@ export function GiftCollection() {
                       </p>
 
                       <p className="mt-2.5 text-[10px] uppercase tracking-[0.2em] text-[#E6D0A1]/75">
-                        {size === 'discovery' ? 'Gift Coffret' : size} ·{' '}
+                        {size === 'discovery' ? 'Gift Coffret' : size} Â·{' '}
                         {region === 'UAE' ? 'AED' : 'LKR'}
                       </p>
                     </div>
@@ -1322,7 +1322,7 @@ export function GiftCollection() {
   );
 }
 
-/* ─── Section 7 — Find Your Signature closing CTA ─── */
+/* â”€â”€â”€ Section 7 â€” Find Your Signature closing CTA â”€â”€â”€ */
 export function FindYourSignature() {
   return (
     <section className="relative bg-black py-32 lg:py-36 overflow-hidden text-center border-t border-[#C5A46D]/30">
@@ -1370,5 +1370,5 @@ export function FindYourSignature() {
   );
 }
 
-/* ─── Family icon map used by the ivory grid ─── */
+/* â”€â”€â”€ Family icon map used by the ivory grid â”€â”€â”€ */
 export const FAMILY_ICONS = { Droplet, Flower2, Citrus, Gem } as const;
