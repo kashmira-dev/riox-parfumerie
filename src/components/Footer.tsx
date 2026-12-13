@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Truck, ShieldCheck, Mail } from 'lucide-react';
 import type { LegalKey } from '@/components/LegalModal';
 import { UAE_WHATSAPP, SL_WHATSAPP } from '@/config/storeConfig';
@@ -76,7 +76,7 @@ export default function Footer({ onLegal }: { onLegal: (k: LegalKey) => void }) 
           <div>
             <p className="text-[11px] uppercase tracking-[0.3em] text-brandgold mb-5">The Atelier</p>
             <p className="text-sm text-softwhite/65 leading-relaxed">
-              New compositions, private previews and atelier stories — once a month, never more.
+              New compositions, private previews and atelier stories â€” once a month, never more.
             </p>
             {subscribed ? (
               <p className="mt-4 flex items-center gap-2 text-sm text-brandgold">
@@ -112,17 +112,20 @@ export default function Footer({ onLegal }: { onLegal: (k: LegalKey) => void }) 
 
         <div className="mt-16 pt-6 border-t border-[#C5A46D]/15 text-center space-y-2">
           <p className="text-xs text-softwhite/50 leading-relaxed">
-            © {year} RIOX FZE LLC | Trade License No: 2621022392888 | BC-889600, 26th Floor,
+            Â© {year} RIOX FZE LLC | Trade License No: 2621022392888 | BC-889600, 26th Floor,
             Amber Gem Tower, Ajman, United Arab Emirates
           </p>
-          <p className="text-xs text-softwhite/50 flex items-center justify-center gap-1.5">
-            <Truck size={12} className="text-brandgold" />
-            Email:
-            <a href="mailto:pasindusandakalum2003@gmail.com" className="text-brandgold hover:text-goldmuted">
-              pasindusandakalum2003@gmail.com
-            </a>
-            | UAE Hotline: +971 56 835 2361
-          </p>
+          <div className="text-xs text-softwhite/50 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5">
+            <span className="inline-flex flex-wrap items-center justify-center gap-1.5 break-all sm:break-normal">
+              <Truck size={12} className="text-brandgold shrink-0" />
+              <span>Email:</span>
+              <a href="mailto:pasindusandakalum2003@gmail.com" className="text-brandgold hover:text-goldmuted">
+                pasindusandakalum2003@gmail.com
+              </a>
+            </span>
+            <span className="hidden sm:inline">|</span>
+            <span className="whitespace-nowrap">UAE Hotline: +971 56 835 2361</span>
+          </div>
         </div>
       </div>
     </footer>
