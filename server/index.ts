@@ -107,11 +107,23 @@ const app = express();
 const ZIINA_API_BASE = 'https://api-v2.ziina.com/api';
 const TABBY_API_BASE = 'https://api.tabby.ai/api/v2';
 
+function buildAppBaseUrl(): string {
+  const rawOrigin = (process.env.APP_PUBLIC_URL || 'http://localhost:5173').trim().replace(/\/+$/, '');
+  const rawBasePath = (process.env.APP_BASE_PATH || '/riox-parfumerie').trim();
+  const normalizedBase =
+    rawBasePath === '/' ? '' : `/${rawBasePath.replace(/^\/+|\/+$/g, '')}`;
+
+  if (normalizedBase && !rawOrigin.endsWith(normalizedBase)) {
+    return `${rawOrigin}${normalizedBase}`;
+  }
+  return rawOrigin;
+}
+
 app.use((req: Request, res: Response, next) => {
   const allowedOrigins = new Set<string>([
     'http://localhost:5173',
     'http://127.0.0.1:5173',
-    ...(process.env.APP_PUBLIC_URL ? [process.env.APP_PUBLIC_URL.trim()] : []),
+    ...(process.env.APP_PUBLIC_URL ? [process.env.APP_PUBLIC_URL.trim().replace(/\/+$/, '')] : []),
   ]);
   const origin = req.headers.origin;
   if (origin && (allowedOrigins.has(origin) || /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin))) {
@@ -487,7 +499,7 @@ app.post('/api/create-ziina-payment', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Invalid order total amount' });
     }
 
-    const origin = process.env.APP_PUBLIC_URL || 'http://localhost:5173';
+    const appBaseUrl = buildAppBaseUrl();
     const isTest = process.env.ZIINA_TEST_MODE === 'true';
 
     let ziinaRes: globalThis.Response;
@@ -503,9 +515,9 @@ app.post('/api/create-ziina-payment', async (req: Request, res: Response) => {
           currency_code: 'AED',
           message: `RIOX Parfumerie — ${cleanOrderId}${order.customerName ? ` (${order.customerName})` : ''}`,
           success_url:
-            success_url || `${origin}/checkout?ziina=success&order=${encodeURIComponent(cleanOrderId)}`,
+            success_url || `${appBaseUrl}/checkout?ziina=success&order=${encodeURIComponent(cleanOrderId)}`,
           cancel_url:
-            cancel_url || `${origin}/checkout?ziina=cancel&order=${encodeURIComponent(cleanOrderId)}`,
+            cancel_url || `${appBaseUrl}/checkout?ziina=cancel&order=${encodeURIComponent(cleanOrderId)}`,
           test: isTest,
         }),
       });
@@ -834,7 +846,7 @@ app.post('/api/create-tabby-payment', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Invalid order total amount' });
     }
 
-    const origin = process.env.APP_PUBLIC_URL || 'http://localhost:5173';
+    const appBaseUrl = buildAppBaseUrl();
     const buyerEmail = (order.email || customerEmail || 'customer@rioxparfumerie.ae').trim();
     const buyerPhone = (order.phone || '+971500000000').trim();
     const buyerName = (order.customerName || 'RIOX Customer').trim();
@@ -890,13 +902,13 @@ app.post('/api/create-tabby-payment', async (req: Request, res: Response) => {
         merchant_urls: {
           success:
             success_url ||
-            `${origin}/checkout?tabby=success&order=${encodeURIComponent(cleanOrderId)}`,
+            `${appBaseUrl}/checkout?tabby=success&order=${encodeURIComponent(cleanOrderId)}`,
           cancel:
             cancel_url ||
-            `${origin}/checkout?tabby=cancel&order=${encodeURIComponent(cleanOrderId)}`,
+            `${appBaseUrl}/checkout?tabby=cancel&order=${encodeURIComponent(cleanOrderId)}`,
           failure:
             cancel_url ||
-            `${origin}/checkout?tabby=failure&order=${encodeURIComponent(cleanOrderId)}`,
+            `${appBaseUrl}/checkout?tabby=failure&order=${encodeURIComponent(cleanOrderId)}`,
         },
       }),
     });
@@ -904,6 +916,7 @@ app.post('/api/create-tabby-payment', async (req: Request, res: Response) => {
     const tabbyData = (await tabbyRes.json().catch(() => ({}))) as {
       id?: string;
       status?: string;
+      payment?: { id?: string; status?: string };
       configuration?: {
         available_products?: {
           installments?: Array<{ web_url?: string }>;
@@ -914,8 +927,10 @@ app.post('/api/create-tabby-payment', async (req: Request, res: Response) => {
 
     const checkoutUrl =
       tabbyData.configuration?.available_products?.installments?.[0]?.web_url;
+    const resolvedTabbyRefId = (tabbyData.payment?.id || tabbyData.id || '').trim();
 
-    if (!tabbyRes.ok || !tabbyData.id || !checkoutUrl) {
+    if (!tabbyRes.ok || !resolvedTabbyRefId || !checkoutUrl) {
+      console.error('Tabby checkout failed:', tabbyRes.status, tabbyData);
       return res.status(502).json({
         error: tabbyData.message || `Tabby checkout creation failed (HTTP ${tabbyRes.status})`,
       });
@@ -924,7 +939,8 @@ app.post('/api/create-tabby-payment', async (req: Request, res: Response) => {
     const now = Date.now();
     await db.collection('orders').doc(cleanOrderId).set(
       {
-        tabbyPaymentId: tabbyData.id,
+        tabbyPaymentId: resolvedTabbyRefId,
+        tabbyCheckoutSessionId: tabbyData.id || '',
         tabbyStatus: tabbyData.status || 'created',
         paymentStatus: 'PaymentLinkPending',
         updatedAt: now,
@@ -932,9 +948,10 @@ app.post('/api/create-tabby-payment', async (req: Request, res: Response) => {
       { merge: true },
     );
 
-    await db.collection('transactions').doc(tabbyData.id).set(
+    await db.collection('transactions').doc(resolvedTabbyRefId).set(
       {
-        transactionId: tabbyData.id,
+        transactionId: resolvedTabbyRefId,
+        tabbyCheckoutSessionId: tabbyData.id || '',
         orderId: cleanOrderId,
         orderRef: order.orderRef || cleanOrderId,
         amount: amountAed,
@@ -952,7 +969,7 @@ app.post('/api/create-tabby-payment', async (req: Request, res: Response) => {
     );
 
     return res.status(200).json({
-      id: tabbyData.id,
+      id: resolvedTabbyRefId,
       checkout_url: checkoutUrl,
       status: tabbyData.status,
     });
@@ -987,6 +1004,9 @@ app.post('/api/capture-tabby-payment', async (req: Request, res: Response) => {
     const orderData = orderSnap.data() as {
       orderRef?: string;
       tabbyPaymentId?: string;
+      tabbyCheckoutSessionId?: string;
+      paymentStatus?: string;
+      paidAt?: number;
       total?: number;
       subtotal?: number;
       deliveryFee?: number;
@@ -1000,54 +1020,110 @@ app.post('/api/capture-tabby-payment', async (req: Request, res: Response) => {
       items?: OrderItemEmail[];
     };
 
-    const resolvedPaymentId = (paymentId || orderData.tabbyPaymentId || '').trim();
-    if (!resolvedPaymentId) {
+    const candidateIds = Array.from(
+      new Set(
+        [paymentId, orderData.tabbyPaymentId, orderData.tabbyCheckoutSessionId]
+          .map((v) => (v || '').trim())
+          .filter(Boolean),
+      ),
+    );
+
+    if (candidateIds.length === 0) {
       return res.status(400).json({ error: 'Tabby paymentId not found on order' });
     }
 
-    const amountAed = Number(orderData.total ?? 0);
+    const authHeaders = {
+      Authorization: `Bearer ${secretKey}`,
+      'Content-Type': 'application/json',
+    };
 
-    const captureRes = await fetch(
-      `${TABBY_API_BASE}/payments/${encodeURIComponent(resolvedPaymentId)}/captures`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${secretKey}`,
-          'Content-Type': 'application/json',
+    let matchedPaymentId = '';
+    let paymentStatusUpper = '';
+    let lastLookupError = '';
+
+    for (const candidateId of candidateIds) {
+      const getPaymentRes = await fetch(
+        `${TABBY_API_BASE}/payments/${encodeURIComponent(candidateId)}`,
+        {
+          method: 'GET',
+          headers: authHeaders,
         },
-        body: JSON.stringify({
-          amount: amountAed.toFixed(2),
-          tax_amount: '0.00',
-          shipping_amount: Number(orderData.deliveryFee ?? 0).toFixed(2),
-          created_at: new Date().toISOString(),
-        }),
-      },
-    );
+      );
 
-    if (!captureRes.ok) {
-      const errText = await captureRes.text().catch(() => '');
+      const rawText = await getPaymentRes.text().catch(() => '');
+      let parsed: { id?: string; status?: string; payment?: { id?: string; status?: string } } = {};
+      try {
+        parsed = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        parsed = {};
+      }
+
+      if (getPaymentRes.ok) {
+        matchedPaymentId = (parsed.payment?.id || parsed.id || candidateId).trim();
+        paymentStatusUpper = String(parsed.payment?.status || parsed.status || '').toUpperCase();
+        break;
+      }
+
+      lastLookupError = `Tabby GET payment failed (${getPaymentRes.status}): ${rawText}`;
+      console.warn(lastLookupError, 'for id:', candidateId);
+    }
+
+    if (!matchedPaymentId) {
+      if (orderData.paymentStatus === 'Paid') {
+        return res.status(200).json({ ok: true, status: 'PAID', alreadyPaid: true });
+      }
+      console.error('All Tabby payment ID lookups failed:', lastLookupError);
       return res.status(502).json({
-        error: `Tabby capture failed (${captureRes.status}): ${errText}`,
+        error: lastLookupError || 'Tabby payment lookup failed',
       });
     }
 
-    const paidAt = Date.now();
+    const amountAed = Number(orderData.total ?? 0);
+    const alreadyPaidInDb = orderData.paymentStatus === 'Paid' && paymentStatusUpper === 'CLOSED';
+
+    if (!alreadyPaidInDb && paymentStatusUpper !== 'CLOSED') {
+      const captureRes = await fetch(
+        `${TABBY_API_BASE}/payments/${encodeURIComponent(matchedPaymentId)}/captures`,
+        {
+          method: 'POST',
+          headers: authHeaders,
+          body: JSON.stringify({
+            amount: amountAed.toFixed(2),
+            tax_amount: '0.00',
+            shipping_amount: Number(orderData.deliveryFee ?? 0).toFixed(2),
+            created_at: new Date().toISOString(),
+          }),
+        },
+      );
+
+      if (!captureRes.ok) {
+        const errText = await captureRes.text().catch(() => '');
+        console.error('Tabby capture failed:', captureRes.status, errText);
+        return res.status(502).json({
+          error: `Tabby capture failed (${captureRes.status}): ${errText}`,
+        });
+      }
+    }
+
+    const paidAt = orderData.paidAt || Date.now();
     await orderDocRef.set(
       {
+        tabbyPaymentId: matchedPaymentId,
         paymentStatus: 'Paid',
         tabbyStatus: 'CLOSED',
         paidAt,
-        updatedAt: paidAt,
+        updatedAt: Date.now(),
       },
       { merge: true },
     );
 
-    await db.collection('transactions').doc(resolvedPaymentId).set(
+    await db.collection('transactions').doc(matchedPaymentId).set(
       {
+        transactionId: matchedPaymentId,
         status: 'paid',
         tabbyStatus: 'CLOSED',
         paidAt,
-        updatedAt: paidAt,
+        updatedAt: Date.now(),
       },
       { merge: true },
     );
@@ -1068,7 +1144,7 @@ app.post('/api/capture-tabby-payment', async (req: Request, res: Response) => {
       subtotal: orderData.subtotal,
       deliveryFee: orderData.deliveryFee,
       total: orderData.total,
-      tabbyPaymentId: resolvedPaymentId,
+      tabbyPaymentId: matchedPaymentId,
     });
 
     return res.status(200).json({ ok: true, status: 'PAID' });

@@ -24,6 +24,18 @@ type PaymentKey = 'ziina' | 'tabby' | 'cod';
 const API_BASE = ((import.meta.env.VITE_PAYMENT_API_BASE as string | undefined) ?? '').replace(/\/+$/, '');
 const UAE_COD_WHATSAPP = '971568503293';
 
+function getAppReturnBaseUrl(): string {
+  const origin = window.location.origin.replace(/\/+$/, '');
+  const baseUrl = (import.meta.env.BASE_URL || '/riox-parfumerie/').trim();
+  const normalizedBase =
+    baseUrl === '/' ? '' : `/${baseUrl.replace(/^\/+|\/+$/g, '')}`;
+
+  if (normalizedBase && !origin.endsWith(normalizedBase)) {
+    return `${origin}${normalizedBase}`;
+  }
+  return origin;
+}
+
 export default function Checkout() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -84,13 +96,19 @@ export default function Checkout() {
     return localRows.find((o) => o.id.trim().toUpperCase() === cleanId) ?? null;
   }, []);
 
-  // Handle return redirect from Ziina or Tabby checkout (?ziina=... or ?tabby=...&order=RIOX-XXXX)
+  // Handle return redirect from Ziina or Tabby checkout (?ziina=... or ?tabby=...&order=RIOX-XXXX&payment_id=...)
   useEffect(() => {
     const ziinaState = searchParams.get('ziina');
     const tabbyState = searchParams.get('tabby');
     const provider = ziinaState ? 'ziina' : tabbyState ? 'tabby' : null;
     const rawState = ziinaState ?? tabbyState;
     const returnedOrderId = searchParams.get('order')?.trim().toUpperCase();
+    const returnedPaymentId = (
+      searchParams.get('payment_id') ??
+      searchParams.get('paymentId') ??
+      ''
+    ).trim();
+
     if (!provider || !rawState || !returnedOrderId) return;
 
     let active = true;
@@ -98,15 +116,21 @@ export default function Checkout() {
     const handleGatewayReturn = async () => {
       try {
         let captureFailed = false;
+        let captureErrMsg = '';
 
         if (provider === 'tabby' && rawState === 'success') {
           const captureRes = await fetch(`${API_BASE}/api/capture-tabby-payment`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ orderId: returnedOrderId }),
+            body: JSON.stringify({
+              orderId: returnedOrderId,
+              paymentId: returnedPaymentId || undefined,
+            }),
           });
           if (!captureRes.ok) {
             captureFailed = true;
+            const errJson = (await captureRes.json().catch(() => ({}))) as { error?: string };
+            captureErrMsg = errJson.error || '';
           }
         }
 
@@ -121,7 +145,9 @@ export default function Checkout() {
           clearCart();
         } else if (captureFailed) {
           setError(
-            'Tabby payment was returned, but payment capture could not be verified yet. Please contact support with your order ID.',
+            captureErrMsg
+              ? `Tabby payment was returned, but capture could not be verified (${captureErrMsg}). Please contact support with your order ID.`
+              : 'Tabby payment was returned, but payment capture could not be verified yet. Please contact support with your order ID.',
           );
         } else if (provider === 'ziina') {
           setError('Ziina payment was cancelled. Your order remains unpaid until payment is completed.');
@@ -232,6 +258,7 @@ export default function Checkout() {
   const startZiina = async (order: Order): Promise<string | null> => {
     try {
       const cleanId = order.id.trim().toUpperCase();
+      const appBaseUrl = getAppReturnBaseUrl();
       const endpoint = `${API_BASE}/api/create-ziina-payment`;
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -242,14 +269,41 @@ export default function Checkout() {
           amount: Math.round(order.total * 100),
           currency_code: 'AED',
           customerName: order.customerName,
-          success_url: `${window.location.origin}/checkout?ziina=success&order=${encodeURIComponent(cleanId)}`,
-          cancel_url: `${window.location.origin}/checkout?ziina=cancel&order=${encodeURIComponent(cleanId)}`,
+          success_url: `${appBaseUrl}/checkout?ziina=success&order=${encodeURIComponent(cleanId)}`,
+          cancel_url: `${appBaseUrl}/checkout?ziina=cancel&order=${encodeURIComponent(cleanId)}`,
         }),
       });
       if (!res.ok) throw new Error(`Ziina request failed (${res.status})`);
       const data = (await res.json()) as { redirect_url?: string; id?: string };
       return data.redirect_url ?? (data.id ? `https://pay.ziina.com/${data.id}` : null);
     } catch {
+      return null;
+    }
+  };
+
+  const startTabby = async (order: Order): Promise<string | null> => {
+    try {
+      const cleanId = order.id.trim().toUpperCase();
+      const appBaseUrl = getAppReturnBaseUrl();
+      const endpoint = `${API_BASE}/api/create-tabby-payment`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: cleanId,
+          customerEmail: (email.trim() || auth?.currentUser?.email) || undefined,
+          success_url: `${appBaseUrl}/checkout?tabby=success&order=${encodeURIComponent(cleanId)}`,
+          cancel_url: `${appBaseUrl}/checkout?tabby=cancel&order=${encodeURIComponent(cleanId)}`,
+        }),
+      });
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errData.error || `Tabby request failed (${res.status})`);
+      }
+      const data = (await res.json()) as { checkout_url?: string };
+      return data.checkout_url ?? null;
+    } catch (err) {
+      console.error('Failed to start Tabby payment:', err);
       return null;
     }
   };
@@ -300,12 +354,20 @@ export default function Checkout() {
         return;
       }
 
-      // Tabby order is recorded directly on the website without requiring API keys
       const saved = await finalizeOrder(pendingOrder);
       if (!saved) return;
 
+      const tabbyUrl = await startTabby(pendingOrder);
+      if (!tabbyUrl) {
+        const msg = 'Could not launch Tabby checkout. Check backend server (/api/create-tabby-payment) and Tabby keys.';
+        setError(msg);
+        setModalError(msg);
+        return;
+      }
+
       setGatewayModal(null);
       setPendingOrder(null);
+      window.location.assign(tabbyUrl);
     } finally {
       setGatewayBusy(false);
     }
