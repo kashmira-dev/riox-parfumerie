@@ -42,6 +42,7 @@ interface UpsertTransactionParams {
 
 interface OrderItemEmail {
   id?: string;
+  sku?: string;
   perfumeId?: string;
   productId?: string;
   name?: string;
@@ -800,10 +801,11 @@ app.post('/api/create-tabby-payment', async (req: Request, res: Response) => {
       return res.status(500).json({ error: 'Firestore Admin is not initialized on server' });
     }
 
-    const { orderId, success_url, cancel_url, customerEmail } = req.body as {
+    const { orderId, success_url, cancel_url, failure_url, customerEmail } = req.body as {
       orderId?: string;
       success_url?: string;
       cancel_url?: string;
+      failure_url?: string;
       customerEmail?: string;
     };
 
@@ -851,6 +853,13 @@ app.post('/api/create-tabby-payment', async (req: Request, res: Response) => {
     const buyerPhone = (order.phone || '+971500000000').trim();
     const buyerName = (order.customerName || 'RIOX Customer').trim();
 
+    if (customerEmail && customerEmail.trim() && !order.email) {
+      await db.collection('orders').doc(cleanOrderId).set(
+        { email: customerEmail.trim() },
+        { merge: true },
+      );
+    }
+
     const tabbyItems =
       Array.isArray(order.items) && order.items.length > 0
         ? order.items.map((it, idx) => ({
@@ -858,7 +867,9 @@ app.post('/api/create-tabby-payment', async (req: Request, res: Response) => {
             quantity: Number(it.qty ?? it.quantity ?? 1),
             unit_price: Number(it.unitPrice ?? amountAed).toFixed(2),
             category: 'Fragrances',
-            reference_id: `ITEM-${idx + 1}`,
+            reference_id: String(
+              it.sku || it.productId || it.perfumeId || it.id || `ITEM-${idx + 1}`,
+            ),
           }))
         : [
             {
@@ -907,7 +918,7 @@ app.post('/api/create-tabby-payment', async (req: Request, res: Response) => {
             cancel_url ||
             `${appBaseUrl}/checkout?tabby=cancel&order=${encodeURIComponent(cleanOrderId)}`,
           failure:
-            cancel_url ||
+            failure_url ||
             `${appBaseUrl}/checkout?tabby=failure&order=${encodeURIComponent(cleanOrderId)}`,
         },
       }),
@@ -1080,6 +1091,7 @@ app.post('/api/capture-tabby-payment', async (req: Request, res: Response) => {
 
     const amountAed = Number(orderData.total ?? 0);
     const alreadyPaidInDb = orderData.paymentStatus === 'Paid' && paymentStatusUpper === 'CLOSED';
+    const captureRefId = orderData.orderRef || cleanOrderId;
 
     if (!alreadyPaidInDb && paymentStatusUpper !== 'CLOSED') {
       const captureRes = await fetch(
@@ -1091,6 +1103,7 @@ app.post('/api/capture-tabby-payment', async (req: Request, res: Response) => {
             amount: amountAed.toFixed(2),
             tax_amount: '0.00',
             shipping_amount: Number(orderData.deliveryFee ?? 0).toFixed(2),
+            reference_id: captureRefId,
             created_at: new Date().toISOString(),
           }),
         },
@@ -1151,6 +1164,177 @@ app.post('/api/capture-tabby-payment', async (req: Request, res: Response) => {
   } catch (err) {
     console.error('capture-tabby-payment error:', err);
     return res.status(500).json({ error: 'Failed to capture Tabby payment' });
+  }
+});
+
+app.post('/api/tabby-webhook', async (req: Request, res: Response) => {
+  try {
+    const secretKey = process.env.TABBY_SECRET_KEY;
+    if (!secretKey) {
+      return res.status(500).json({ error: 'TABBY_SECRET_KEY is missing on server' });
+    }
+    if (!db) {
+      return res.status(500).json({ error: 'Firestore Admin is not initialized on server' });
+    }
+
+    const body = req.body as {
+      id?: string;
+      status?: string;
+      order?: { reference_id?: string };
+    };
+
+    const paymentId = (body?.id || '').trim();
+    if (!paymentId) {
+      return res.status(200).json({ received: true, ignored: true });
+    }
+
+    const verifyRes = await fetch(
+      `${TABBY_API_BASE}/payments/${encodeURIComponent(paymentId)}`,
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+          'Content-Type': 'application/json',
+        },
+      },
+    );
+
+    if (!verifyRes.ok) {
+      const errText = await verifyRes.text().catch(() => '');
+      console.error('Tabby webhook verify failed:', verifyRes.status, errText);
+      return res.status(502).json({ error: 'Failed to verify Tabby payment' });
+    }
+
+    const paymentData = (await verifyRes.json()) as {
+      id?: string;
+      status?: string;
+      amount?: string;
+      order?: { reference_id?: string; shipping_amount?: string };
+    };
+
+    const statusUpper = String(paymentData.status || '').toUpperCase();
+    const orderRefId = (
+      paymentData.order?.reference_id ||
+      body.order?.reference_id ||
+      ''
+    )
+      .trim()
+      .toUpperCase();
+
+    let orderDocRef = orderRefId ? db.collection('orders').doc(orderRefId) : null;
+    let orderSnap = orderDocRef ? await orderDocRef.get() : null;
+
+    if (!orderSnap || !orderSnap.exists) {
+      const byPayment = await db
+        .collection('orders')
+        .where('tabbyPaymentId', '==', paymentId)
+        .limit(1)
+        .get();
+      if (!byPayment.empty) {
+        orderSnap = byPayment.docs[0];
+        orderDocRef = orderSnap.ref;
+      }
+    }
+
+    if (!orderSnap || !orderSnap.exists || !orderDocRef) {
+      return res.status(200).json({ received: true, unmatchedPaymentId: paymentId });
+    }
+
+    const orderData = orderSnap.data() as {
+      orderRef?: string;
+      paymentStatus?: string;
+      paidAt?: number;
+      total?: number;
+      subtotal?: number;
+      deliveryFee?: number;
+      currency?: string;
+      region?: string;
+      customerName?: string;
+      email?: string;
+      phone?: string;
+      emirateOrDistrict?: string;
+      addressLine?: string;
+      items?: OrderItemEmail[];
+    };
+
+    const resolvedOrderId = orderSnap.id;
+    const captureRefId = orderData.orderRef || resolvedOrderId;
+
+    if (statusUpper === 'AUTHORIZED') {
+      const amountAed = Number(orderData.total ?? paymentData.amount ?? 0);
+      const captureRes = await fetch(
+        `${TABBY_API_BASE}/payments/${encodeURIComponent(paymentId)}/captures`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${secretKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            amount: amountAed.toFixed(2),
+            tax_amount: '0.00',
+            shipping_amount: Number(orderData.deliveryFee ?? 0).toFixed(2),
+            reference_id: captureRefId,
+            created_at: new Date().toISOString(),
+          }),
+        },
+      );
+
+      if (!captureRes.ok) {
+        const errText = await captureRes.text().catch(() => '');
+        console.error('Tabby webhook capture failed:', captureRes.status, errText);
+        return res.status(502).json({ error: 'Tabby capture failed in webhook' });
+      }
+    }
+
+    if (statusUpper === 'AUTHORIZED' || statusUpper === 'CLOSED') {
+      const paidAt = orderData.paidAt || Date.now();
+      await orderDocRef.set(
+        {
+          tabbyPaymentId: paymentId,
+          paymentStatus: 'Paid',
+          tabbyStatus: 'CLOSED',
+          paidAt,
+          updatedAt: Date.now(),
+        },
+        { merge: true },
+      );
+
+      await db.collection('transactions').doc(paymentId).set(
+        {
+          transactionId: paymentId,
+          status: 'paid',
+          tabbyStatus: 'CLOSED',
+          paidAt,
+          updatedAt: Date.now(),
+        },
+        { merge: true },
+      );
+
+      await deductStockForPaidOrder(db, resolvedOrderId);
+
+      await sendOrderPaidEmails(db, {
+        orderId: resolvedOrderId,
+        orderRef: orderData.orderRef || resolvedOrderId,
+        customerName: orderData.customerName,
+        email: orderData.email,
+        phone: orderData.phone,
+        region: orderData.region || 'UAE',
+        currency: orderData.currency || 'AED',
+        emirateOrDistrict: orderData.emirateOrDistrict,
+        addressLine: orderData.addressLine,
+        items: orderData.items,
+        subtotal: orderData.subtotal,
+        deliveryFee: orderData.deliveryFee,
+        total: orderData.total,
+        tabbyPaymentId: paymentId,
+      });
+    }
+
+    return res.status(200).json({ received: true, status: statusUpper });
+  } catch (err) {
+    console.error('tabby-webhook error:', err);
+    return res.status(500).json({ error: 'Tabby webhook processing error' });
   }
 });
 
