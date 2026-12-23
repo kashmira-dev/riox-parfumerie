@@ -149,7 +149,6 @@ export default function Checkout() {
           });
           setError('');
 
-          // Reconcile redirect state with Firestore audit trail without clearing cart
           fetch(`${API_BASE}/api/sync-tabby-status`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -244,7 +243,6 @@ export default function Checkout() {
 
   const total = subtotal + deliveryFee;
   const currency = region === 'UAE' ? 'AED' : 'LKR';
-  const tabbyAmount = currency === 'AED' ? total / 4 : 0;
 
   /* ─── Strict field validation ─── */
   type FieldKey = 'name' | 'email' | 'phone' | 'area' | 'address';
@@ -655,7 +653,7 @@ export default function Checkout() {
             key: 'tabby',
             icon: Landmark,
             title: 'Pay later with Tabby',
-            desc: `4 interest-free payments of AED ${tabbyAmount.toFixed(2)} (Total AED ${total.toFixed(2)})`,
+            desc: '',
             badge: 'tabby',
           },
           { key: 'cod', icon: Banknote, title: 'Cash on Delivery', desc: 'Confirm via WhatsApp (+971 56 850 3293) & pay courier upon arrival' },
@@ -707,7 +705,7 @@ export default function Checkout() {
         )}
 
         <div className="grid lg:grid-cols-[1.2fr_1fr] gap-10">
-          <div className="space-y-8">
+          <div className="min-w-0 space-y-8">
             {step === 1 && (
               <>
                 <section className="rounded-2xl bg-velvet border border-[#D4AF37]/15 p-6 space-y-4">
@@ -835,10 +833,10 @@ export default function Checkout() {
             )}
 
             {step === 2 && (
-              <section className="rounded-2xl bg-velvet border border-[#D4AF37]/15 p-6 space-y-4">
+              <section className="rounded-2xl bg-velvet border border-[#D4AF37]/15 p-6 space-y-4 overflow-hidden">
                 <h2 className="font-serif text-xl text-champagne">Payment Method</h2>
-                {payCards.map(({ key, icon: Icon, title, desc, badge }) => (
-                  <div key={key}>
+                {payCards.map(({ key, icon: Icon, title, desc }) => (
+                  <div key={key} className="min-w-0">
                     <button
                       type="button"
                       onClick={() => setPayment(key)}
@@ -846,21 +844,24 @@ export default function Checkout() {
                         payment === key ? 'border-gold bg-gold/10' : 'border-[#D4AF37]/15 hover:border-[#D4AF37]/40'
                       }`}
                     >
-                      <Icon size={20} className={payment === key ? 'text-gold' : 'text-ivory/40'} />
-                      <div className="flex-1">
+                      {key === 'tabby' ? (
+                        <TabbyLogoBadge />
+                      ) : (
+                        <Icon size={20} className={payment === key ? 'text-gold' : 'text-ivory/40'} />
+                      )}
+                      <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
                           <p className="text-sm font-medium text-ivory">{title}</p>
-                          {badge === 'tabby' && <TabbyLogoBadge />}
                         </div>
-                        <p className="text-xs text-ivory/50">{desc}</p>
+                        {desc && <p className="text-xs text-ivory/50">{desc}</p>}
                       </div>
-                      <span className={`h-4 w-4 rounded-full border-2 ${payment === key ? 'border-gold bg-gold' : 'border-ivory/25'}`} />
+                      <span className={`h-4 w-4 shrink-0 rounded-full border-2 ${payment === key ? 'border-gold bg-gold' : 'border-ivory/25'}`} />
                     </button>
                     {key === 'tabby' && payment === 'tabby' && (
-                      <TabbyCheckoutSnippet amountAed={total} className="mx-2 mt-2" />
+                      <TabbyCheckoutSnippet amountAed={total} className="mt-2 w-full overflow-hidden rounded-xl" />
                     )}
                     {key === 'cod' && region === 'UAE' && payment === 'cod' && (
-                      <div className="mx-2 mt-2 rounded-lg border border-[#D4AF37]/20 bg-obsidian/50 p-3 text-xs text-ivory/75 flex flex-wrap items-center justify-between gap-2">
+                      <div className="mt-2 rounded-lg border border-[#D4AF37]/20 bg-obsidian/50 p-3 text-xs text-ivory/75 flex flex-wrap items-center justify-between gap-2">
                         <span>Dubai COD WhatsApp: <strong className="text-champagne">+971 56 850 3293</strong></span>
                         <a
                           href={`https://wa.me/${UAE_COD_WHATSAPP}?text=${encodeURIComponent(
