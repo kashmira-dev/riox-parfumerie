@@ -64,13 +64,24 @@ function loadTabbyCheckoutScript(): Promise<boolean> {
   return tabbyCheckoutScriptPromise;
 }
 
+function getTabbyLogoUrl(): string {
+  const base = import.meta.env.BASE_URL || '/';
+  return `${base.endsWith('/') ? base : `${base}/`}assets/tabby-logo.svg`;
+}
+
 export function TabbyLogoBadge({ className = '' }: { className?: string }) {
-  // Official Tabby logo asset (https://docs.tabby.ai/marketing/uae/logos) repo එකේ public/assets/tabby-logo.svg ලෙස තබන්න
+  const [failed, setFailed] = useState(false);
+
+  if (failed) {
+    return null;
+  }
+
   return (
     <img
-      src="/assets/tabby-logo.svg"
+      src={getTabbyLogoUrl()}
       alt="Tabby"
       className={`h-5 w-auto object-contain ${className}`}
+      onError={() => setFailed(true)}
     />
   );
 }
