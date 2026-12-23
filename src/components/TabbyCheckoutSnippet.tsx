@@ -173,7 +173,9 @@ export default function TabbyCheckoutSnippet({
       <div
         id={containerId}
         ref={hostRef}
-        className="box-border w-full min-w-0 max-w-full min-h-[48px] overflow-hidden rounded-xl border border-[#D4AF37]/25 bg-obsidian/70 [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full [&_iframe]:!block [&_iframe]:!w-full [&_iframe]:!min-w-0 [&_iframe]:!max-w-full"
+        className={`box-border w-full min-w-0 max-w-full min-h-[48px] overflow-hidden rounded-xl border border-[#D4AF37]/25 ${
+          sdkReady ? 'bg-white' : 'bg-obsidian/70'
+        } [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full [&_iframe]:!block [&_iframe]:!w-full [&_iframe]:!min-w-0 [&_iframe]:!max-w-full`}
       />
       {!sdkReady && (
         <div className="mt-2 rounded-xl border border-[#D4AF37]/25 bg-obsidian/60 px-3.5 py-2.5 flex items-center justify-between gap-3">
