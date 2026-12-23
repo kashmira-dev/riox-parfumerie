@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import {
@@ -19,6 +18,7 @@ import {
   calculateDeliveryFee,
   getWhatsAppNumberForRegion,
 } from '@/config/storeConfig';
+import TabbyCheckoutSnippet, { TabbyLogoBadge } from '@/components/TabbyCheckoutSnippet';
 
 type PaymentKey = 'ziina' | 'tabby' | 'cod';
 
@@ -35,6 +35,10 @@ function getAppReturnBaseUrl(): string {
     return `${origin}${normalizedBase}`;
   }
   return origin;
+}
+
+function normalizeEmail(raw: string): string {
+  return raw.trim().toLowerCase();
 }
 
 export default function Checkout() {
@@ -56,6 +60,10 @@ export default function Checkout() {
   const [placing, setPlacing] = useState(false);
   const [error, setError] = useState('');
   const [modalError, setModalError] = useState('');
+  const [returnNotice, setReturnNotice] = useState<{
+    tone: 'error' | 'info';
+    text: string;
+  } | null>(null);
   const [confirmed, setConfirmed] = useState<Order | null>(null);
   const [ziinaRedirect, setZiinaRedirect] = useState<string | null>(null);
 
@@ -63,6 +71,13 @@ export default function Checkout() {
   const [gatewayModal, setGatewayModal] = useState<'ziina' | 'tabby' | null>(null);
   const [pendingOrder, setPendingOrder] = useState<Order | null>(null);
   const [gatewayBusy, setGatewayBusy] = useState(false);
+
+  const processedReturnKeyRef = useRef<string>('');
+
+  useEffect(() => {
+    setError('');
+    setModalError('');
+  }, [step]);
 
   useEffect(() => {
     if (accountMode === 'auth' && !email.trim() && auth?.currentUser?.email) {
@@ -112,6 +127,10 @@ export default function Checkout() {
 
     if (!provider || !rawState || !returnedOrderId) return;
 
+    const returnKey = `${provider}:${rawState}:${returnedOrderId}:${returnedPaymentId}`;
+    if (processedReturnKeyRef.current === returnKey) return;
+    processedReturnKeyRef.current = returnKey;
+
     let active = true;
 
     const handleGatewayReturn = async () => {
@@ -120,11 +139,28 @@ export default function Checkout() {
           if (!active) return;
           setStep(2);
           setPayment('tabby');
-          setError(
-            rawState === 'cancel'
-              ? 'You aborted the payment. Please retry or choose another payment method.'
-              : 'Sorry, Tabby is unable to approve this purchase. Please use an alternative payment method for your order.',
-          );
+          setConfirmed(null);
+          setReturnNotice({
+            tone: 'error',
+            text:
+              rawState === 'cancel'
+                ? 'You aborted the payment. Please retry or choose another payment method.'
+                : 'Sorry, Tabby is unable to approve this purchase. Please use an alternative payment method for your order.',
+          });
+          setError('');
+
+          // Reconcile redirect state with Firestore audit trail without clearing cart
+          fetch(`${API_BASE}/api/sync-tabby-status`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              orderId: returnedOrderId,
+              paymentId: returnedPaymentId || undefined,
+              returnState: rawState === 'failure' ? 'failure' : 'cancel',
+            }),
+          }).catch((syncErr) => {
+            console.warn('Tabby status sync skipped/failed:', syncErr);
+          });
           return;
         }
 
@@ -132,7 +168,12 @@ export default function Checkout() {
           if (!active) return;
           setStep(2);
           setPayment('ziina');
-          setError('Ziina payment was cancelled. Your bag is kept — please retry or choose another payment method.');
+          setConfirmed(null);
+          setReturnNotice({
+            tone: 'error',
+            text: 'Ziina payment was cancelled. Your bag is kept — please retry or choose another payment method.',
+          });
+          setError('');
           return;
         }
 
@@ -156,9 +197,14 @@ export default function Checkout() {
         }
 
         const order = await findOrderById(returnedOrderId);
-        if (!order || !active) return;
+        if (!active) return;
 
-        if (rawState === 'success' && !captureFailed) {
+        const isAlreadyPaid =
+          order?.paymentStatus === 'Paid' ||
+          String((order as (Order & { tabbyStatus?: string }) | null)?.tabbyStatus || '').toUpperCase() === 'CLOSED';
+
+        if (rawState === 'success' && order && (!captureFailed || isAlreadyPaid)) {
+          setReturnNotice(null);
           setConfirmed({ ...order, paymentStatus: 'Paid' });
           setStep(3);
           setError('');
@@ -216,7 +262,7 @@ export default function Checkout() {
         return '';
       }
       case 'email': {
-        const v = email.trim();
+        const v = normalizeEmail(email);
         if (!v || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))
           return 'Valid email address is required for order updates and checkout.';
         return '';
@@ -259,12 +305,13 @@ export default function Checkout() {
     if (!auth) { setAuthError('Connect Firebase keys in src/firebase.ts to enable accounts.'); return; }
     setAuthBusy(true);
     setAuthError('');
+    const cleanAuthEmail = normalizeEmail(email);
     try {
       if (registerMode) {
-        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        const cred = await createUserWithEmailAndPassword(auth, cleanAuthEmail, password);
         if (cred.user?.email) setEmail(cred.user.email);
       } else {
-        const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+        const cred = await signInWithEmailAndPassword(auth, cleanAuthEmail, password);
         if (cred.user?.email) setEmail(cred.user.email);
       }
     } catch (err) {
@@ -285,11 +332,13 @@ export default function Checkout() {
       const cleanId = order.id.trim().toUpperCase();
       const appBaseUrl = getAppReturnBaseUrl();
       const endpoint = `${API_BASE}/api/create-ziina-payment`;
+      const resolvedEmail = normalizeEmail(email || auth?.currentUser?.email || '');
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           orderId: cleanId,
+          customerEmail: resolvedEmail || undefined,
           amountAed: order.total,
           amount: Math.round(order.total * 100),
           currency_code: 'AED',
@@ -311,13 +360,24 @@ export default function Checkout() {
       const cleanId = order.id.trim().toUpperCase();
       const appBaseUrl = getAppReturnBaseUrl();
       const endpoint = `${API_BASE}/api/create-tabby-payment`;
-      const resolvedEmail = (email.trim() || auth?.currentUser?.email || '').trim();
+      const resolvedEmail = normalizeEmail(email || auth?.currentUser?.email || '');
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           orderId: cleanId,
           customerEmail: resolvedEmail || undefined,
+          items: order.items.map((item) => {
+            const sku = (item as OrderItem & { sku?: string }).sku;
+            return {
+              perfumeId: item.perfumeId,
+              sku: sku || item.perfumeId,
+              name: item.name,
+              size: item.size,
+              qty: item.qty,
+              unitPrice: item.unitPrice,
+            };
+          }),
           success_url: `${appBaseUrl}/checkout?tabby=success&order=${encodeURIComponent(cleanId)}`,
           cancel_url: `${appBaseUrl}/checkout?tabby=cancel&order=${encodeURIComponent(cleanId)}`,
           failure_url: `${appBaseUrl}/checkout?tabby=failure&order=${encodeURIComponent(cleanId)}`,
@@ -337,7 +397,7 @@ export default function Checkout() {
   const finalizeOrder = async (order: Order, clearBagAfter = true): Promise<boolean> => {
     setError('');
     setModalError('');
-    const resolvedEmail = (email.trim() || auth?.currentUser?.email) || undefined;
+    const resolvedEmail = normalizeEmail(email || auth?.currentUser?.email || '') || undefined;
     try {
       await createOrder(order, resolvedEmail);
       if (clearBagAfter) {
@@ -417,7 +477,12 @@ export default function Checkout() {
     const suffix = `${Date.now().toString(36).toUpperCase().slice(-4)}${Math.floor(10 + Math.random() * 90)}`;
     const id = `RIOX-${suffix}`;
     const items: OrderItem[] = cart.map((i) => ({
-      perfumeId: i.perfumeId, name: i.name, size: i.size, qty: i.qty, unitPrice: i.unitPrice,
+      perfumeId: i.perfumeId,
+      name: i.name,
+      size: i.size,
+      qty: i.qty,
+      unitPrice: i.unitPrice,
+      ...((i as typeof i & { sku?: string }).sku ? { sku: (i as typeof i & { sku?: string }).sku } : {}),
     }));
     const activePayment: PaymentKey = region === 'SL' ? 'cod' : payment;
     const order: Order = {
@@ -560,7 +625,7 @@ export default function Checkout() {
     );
   }
 
-  if (cart.length === 0) {
+  if (cart.length === 0 && !returnNotice) {
     return (
       <div className="min-h-screen bg-obsidian pt-28 pb-20 px-4 text-center space-y-4">
         <h1 className="font-serif text-3xl text-ivory">Your bag is empty</h1>
@@ -590,7 +655,7 @@ export default function Checkout() {
             key: 'tabby',
             icon: Landmark,
             title: 'Pay later with Tabby',
-            desc: `4 interest-free payments of AED ${tabbyAmount.toFixed(2)} with Tabby`,
+            desc: `4 interest-free payments of AED ${tabbyAmount.toFixed(2)} (Total AED ${total.toFixed(2)})`,
             badge: 'tabby',
           },
           { key: 'cod', icon: Banknote, title: 'Cash on Delivery', desc: 'Confirm via WhatsApp (+971 56 850 3293) & pay courier upon arrival' },
@@ -628,6 +693,18 @@ export default function Checkout() {
             ? 'Delivering across all 7 Emirates from our Dubai atelier.'
             : 'Delivering island-wide to all 25 districts from our Colombo atelier.'}
         </p>
+
+        {returnNotice && (
+          <div
+            className={`mb-6 rounded-xl border px-4 py-3 text-sm ${
+              returnNotice.tone === 'error'
+                ? 'border-red-500/45 bg-red-500/10 text-red-200'
+                : 'border-gold/35 bg-gold/10 text-champagne'
+            }`}
+          >
+            {returnNotice.text}
+          </div>
+        )}
 
         <div className="grid lg:grid-cols-[1.2fr_1fr] gap-10">
           <div className="space-y-8">
@@ -773,20 +850,14 @@ export default function Checkout() {
                       <div className="flex-1">
                         <div className="flex items-center gap-2">
                           <p className="text-sm font-medium text-ivory">{title}</p>
-                          {badge === 'tabby' && (
-                            <span className="rounded bg-[#3BFFC1] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-obsidian">
-                              tabby
-                            </span>
-                          )}
+                          {badge === 'tabby' && <TabbyLogoBadge />}
                         </div>
                         <p className="text-xs text-ivory/50">{desc}</p>
                       </div>
                       <span className={`h-4 w-4 rounded-full border-2 ${payment === key ? 'border-gold bg-gold' : 'border-ivory/25'}`} />
                     </button>
                     {key === 'tabby' && payment === 'tabby' && (
-                      <div className="mx-2 mt-2 rounded-lg border border-[#D4AF37]/20 bg-obsidian/50 p-3 text-xs text-ivory/70">
-                        4 interest-free payments of <strong className="text-champagne">AED {tabbyAmount.toFixed(2)}</strong> via Tabby checkout.
-                      </div>
+                      <TabbyCheckoutSnippet amountAed={total} className="mx-2 mt-2" />
                     )}
                     {key === 'cod' && region === 'UAE' && payment === 'cod' && (
                       <div className="mx-2 mt-2 rounded-lg border border-[#D4AF37]/20 bg-obsidian/50 p-3 text-xs text-ivory/75 flex flex-wrap items-center justify-between gap-2">
@@ -851,8 +922,12 @@ export default function Checkout() {
                 type="button"
                 onClick={() => {
                   setTouched({ name: true, email: true, phone: true, area: true, address: true });
-                  if (deliveryValid) setStep(2);
-                  else setError('Please correct the highlighted fields to continue.');
+                  if (deliveryValid) {
+                    setError('');
+                    setStep(2);
+                  } else {
+                    setError('Please correct the highlighted fields to continue.');
+                  }
                 }}
                 className="btn-gold-sweep w-full flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#F5D061] via-gold to-[#B8860B] py-3.5 text-sm font-semibold text-obsidian transition-all hover:shadow-[0_0_30px_rgba(212,175,55,0.45)]"
               >
@@ -906,9 +981,7 @@ export default function Checkout() {
                 <span className="text-gold font-semibold">{format(pendingOrder.total, pendingOrder.total)}</span>
               </div>
               {gatewayModal === 'tabby' && (
-                <p className="text-xs text-ivory/55 pt-1">
-                  4 interest-free installments of AED {(pendingOrder.total / 4).toFixed(2)}.
-                </p>
+                <TabbyCheckoutSnippet amountAed={pendingOrder.total} className="pt-2" />
               )}
             </div>
 

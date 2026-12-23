@@ -1,6 +1,8 @@
+
 import { useEffect, useMemo, useState } from 'react';
 import { Clock, Wind, Sparkles } from 'lucide-react';
 import Modal from '@/components/Modal';
+import TabbyPromo from '@/components/TabbyPromo';
 import type { Perfume, SizeKey } from '@/types';
 import { useStore, formatAED, formatLKR } from '@/context/StoreContext';
 
@@ -65,6 +67,7 @@ export default function PerfumeModal({ perfume, onClose }: { perfume: Perfume | 
   const soldOut = isPerfumeSoldOut(perfume);
   const activeSize = availableSizes.includes(size) ? size : availableSizes[0] ?? '';
   const price = activeSize ? priceFor(perfume, activeSize as SizeKey) : undefined;
+  const aedPrice = activeSize ? perfume.prices?.[activeSize as SizeKey]?.AED : undefined;
 
   return (
     <Modal open={!!perfume} onClose={onClose} wide title={perfume.name}>
@@ -153,10 +156,8 @@ export default function PerfumeModal({ perfume, onClose }: { perfume: Perfume | 
             </span>
           </div>
 
-          {currency === 'AED' && !soldOut && price !== undefined && price > 0 && (
-            <p className="text-xs text-ivory/50 text-center">
-              Pay in 4 interest-free payments with <span className="text-champagne font-semibold">Tabby</span>
-            </p>
+          {currency === 'AED' && !soldOut && aedPrice !== undefined && aedPrice > 0 && (
+            <TabbyPromo amountAed={aedPrice} />
           )}
 
           <button

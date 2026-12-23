@@ -11,6 +11,14 @@ import type { CartItem, Perfume } from '@/types';
 import type { Region, SizeKey } from '@/config/storeConfig';
 import { sizeLabel } from '@/config/storeConfig';
 
+const FALLBACK_AED_TO_LKR = 81;
+
+interface ExtendedCartItem extends CartItem {
+  aedPrice?: number;
+  lkrPrice?: number;
+  prices?: Perfume['prices'];
+}
+
 interface StoreCtx {
   region: Region;
   setRegion: (r: Region) => void;
@@ -35,14 +43,43 @@ const Ctx = createContext<StoreCtx | null>(null);
 export const formatAED = (n: number) => `AED ${n.toLocaleString(undefined, { minimumFractionDigits: 0 })}`;
 export const formatLKR = (n: number) => `Rs. ${n.toLocaleString()}`;
 
+function resolveItemPriceForRegion(item: ExtendedCartItem, targetRegion: Region): number {
+  const fromMap = item.prices?.[item.size]?.[targetRegion === 'UAE' ? 'AED' : 'LKR'];
+  if (typeof fromMap === 'number' && Number.isFinite(fromMap) && fromMap > 0) {
+    return fromMap;
+  }
+
+  if (targetRegion === 'UAE') {
+    if (typeof item.aedPrice === 'number' && Number.isFinite(item.aedPrice) && item.aedPrice > 0) {
+      return item.aedPrice;
+    }
+    if (typeof item.lkrPrice === 'number' && Number.isFinite(item.lkrPrice) && item.lkrPrice > 0) {
+      return Number((item.lkrPrice / FALLBACK_AED_TO_LKR).toFixed(2));
+    }
+    return item.unitPrice >= 1000
+      ? Number((item.unitPrice / FALLBACK_AED_TO_LKR).toFixed(2))
+      : item.unitPrice;
+  }
+
+  if (typeof item.lkrPrice === 'number' && Number.isFinite(item.lkrPrice) && item.lkrPrice > 0) {
+    return item.lkrPrice;
+  }
+  if (typeof item.aedPrice === 'number' && Number.isFinite(item.aedPrice) && item.aedPrice > 0) {
+    return Math.round(item.aedPrice * FALLBACK_AED_TO_LKR);
+  }
+  return item.unitPrice < 1000
+    ? Math.round(item.unitPrice * FALLBACK_AED_TO_LKR)
+    : item.unitPrice;
+}
+
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [region, setRegionState] = useState<Region>(() => {
     const saved = localStorage.getItem('riox_region');
     return saved === 'SL' || saved === 'UAE' ? saved : 'UAE';
   });
-  const [cart, setCart] = useState<CartItem[]>(() => {
+  const [cart, setCart] = useState<ExtendedCartItem[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem('riox_cart') ?? '[]') as CartItem[];
+      return JSON.parse(localStorage.getItem('riox_cart') ?? '[]') as ExtendedCartItem[];
     } catch {
       return [];
     }
@@ -62,6 +99,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const setRegion = useCallback((r: Region) => {
     setRegionState(r);
+    setCart((prev) =>
+      prev.map((item) => {
+        const nextUnitPrice = resolveItemPriceForRegion(item, r);
+        return {
+          ...item,
+          unitPrice: nextUnitPrice,
+        };
+      }),
+    );
   }, []);
 
   const priceFor = useCallback(
@@ -76,14 +122,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const addToCart = useCallback(
     (p: Perfume, size: SizeKey, qty = 1) => {
+      const aedPrice = p.prices[size]?.AED;
+      const lkrPrice = p.prices[size]?.LKR;
+      const activePrice = (region === 'UAE' ? aedPrice : lkrPrice) ?? 0;
+
       setCart((prev) => {
         const idx = prev.findIndex((i) => i.perfumeId === p.id && i.size === size);
         if (idx >= 0) {
           const next = [...prev];
-          next[idx] = { ...next[idx], qty: next[idx].qty + qty };
+          next[idx] = {
+            ...next[idx],
+            qty: next[idx].qty + qty,
+            unitPrice: activePrice,
+            aedPrice: aedPrice ?? next[idx].aedPrice,
+            lkrPrice: lkrPrice ?? next[idx].lkrPrice,
+            prices: p.prices ?? next[idx].prices,
+          };
           return next;
         }
-        const price = p.prices[size]?.[region === 'UAE' ? 'AED' : 'LKR'] ?? 0;
         return [
           ...prev,
           {
@@ -93,7 +149,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             image: p.image,
             size,
             qty,
-            unitPrice: price,
+            unitPrice: activePrice,
+            aedPrice,
+            lkrPrice,
+            prices: p.prices,
           },
         ];
       });

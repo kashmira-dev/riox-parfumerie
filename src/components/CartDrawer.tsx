@@ -4,6 +4,7 @@ import { useStore } from '@/context/StoreContext';
 import { getPerfumes } from '@/services/dataService';
 import type { Perfume } from '@/types';
 import { UAE_FREE_SHIPPING_THRESHOLD_AED, SL_FREE_SHIPPING_THRESHOLD_LKR } from '@/config/storeConfig';
+import TabbyPromo from '@/components/TabbyPromo';
 
 interface Props {
   open: boolean;
@@ -185,6 +186,9 @@ export default function CartDrawer({ open, onClose, onCheckout }: Props) {
                 <span className="text-softwhite/65">Subtotal</span>
                 <span className="text-brandgold font-semibold">{format(subtotal, subtotal)}</span>
               </div>
+              {currency === 'AED' && subtotal > 0 && (
+                <TabbyPromo amountAed={subtotal} compact />
+              )}
               <button
                 type="button"
                 onClick={onCheckout}
