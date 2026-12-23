@@ -1,5 +1,4 @@
-
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useStore } from '@/context/StoreContext';
 
 interface TabbyCheckoutSnippetProps {
@@ -12,119 +11,68 @@ declare global {
     TabbyCard?: new (config: {
       selector: string;
       currency: 'AED';
-      price: string;
+      price: string | number;
+      installmentsCount?: number;
       lang?: 'en' | 'ar';
-      publicKey: string;
-      merchantCode: string;
+      publicKey?: string;
+      merchantCode?: string;
     }) => void;
   }
 }
 
 const TABBY_PUBLIC_KEY =
   (import.meta.env.VITE_TABBY_PUBLIC_KEY as string | undefined)?.trim() || '';
-
 const TABBY_MERCHANT_CODE =
   (import.meta.env.VITE_TABBY_MERCHANT_CODE as string | undefined)?.trim() || '';
 
 let tabbyCheckoutScriptPromise: Promise<boolean> | null = null;
 
 function loadTabbyCheckoutScript(): Promise<boolean> {
-  if (typeof window === 'undefined') {
-    return Promise.resolve(false);
-  }
-
-  if (window.TabbyCard) {
-    return Promise.resolve(true);
-  }
-
-  if (tabbyCheckoutScriptPromise) {
-    return tabbyCheckoutScriptPromise;
-  }
+  if (typeof window === 'undefined') return Promise.resolve(false);
+  if (window.TabbyCard) return Promise.resolve(true);
+  if (tabbyCheckoutScriptPromise) return tabbyCheckoutScriptPromise;
 
   tabbyCheckoutScriptPromise = new Promise<boolean>((resolve) => {
-    let settled = false;
-    let pollId: number | undefined;
-    let timeoutId: number | undefined;
-
     const existing = document.querySelector<HTMLScriptElement>(
       'script[data-tabby-card="true"]',
     );
 
-    const finish = (success: boolean) => {
-      if (settled) return;
-
-      settled = true;
-
-      if (pollId !== undefined) {
-        window.clearInterval(pollId);
-      }
-
-      if (timeoutId !== undefined) {
-        window.clearTimeout(timeoutId);
-      }
-
-      const ready = success && Boolean(window.TabbyCard);
-
-      if (!ready) {
-        tabbyCheckoutScriptPromise = null;
-      }
-
-      resolve(ready);
+    const finish = (ok: boolean) => {
+      if (!ok) tabbyCheckoutScriptPromise = null;
+      resolve(ok && Boolean(window.TabbyCard));
     };
 
-    // Check immediately and keep checking in case the load event
-    // fired before this component attached its listeners.
-    pollId = window.setInterval(() => {
-      if (window.TabbyCard) {
-        finish(true);
-      }
-    }, 100);
-
-    // Never allow the SDK-loading Promise to hang indefinitely.
-    timeoutId = window.setTimeout(() => {
-      console.error('RIOX: Tabby checkout SDK loading timed out.');
-      finish(false);
-    }, 10000);
-
     if (existing) {
-      existing.addEventListener(
-        'load',
-        () => {
-          if (window.TabbyCard) finish(true);
-        },
-        { once: true },
-      );
-
-      existing.addEventListener(
-        'error',
-        () => finish(false),
-        { once: true },
-      );
-
+      if (window.TabbyCard) {
+        resolve(true);
+        return;
+      }
+      existing.addEventListener('load', () => finish(true), { once: true });
+      existing.addEventListener('error', () => finish(false), { once: true });
       return;
     }
 
     const script = document.createElement('script');
-
     script.src = 'https://checkout.tabby.ai/tabby-card.js';
     script.async = true;
     script.dataset.tabbyCard = 'true';
-
-    script.onload = () => {
-      if (window.TabbyCard) {
-        finish(true);
-      }
-    };
-
-    script.onerror = () => {
-      console.error('RIOX: Unable to download Tabby checkout SDK.');
-      finish(false);
-    };
-
+    script.onload = () => finish(true);
+    script.onerror = () => finish(false);
     document.head.appendChild(script);
   });
 
   return tabbyCheckoutScriptPromise;
+}
+
+export function TabbyLogoBadge({ className = '' }: { className?: string }) {
+  // Official Tabby logo asset (https://docs.tabby.ai/marketing/uae/logos) repo එකේ public/assets/tabby-logo.svg ලෙස තබන්න
+  return (
+    <img
+      src="/assets/tabby-logo.svg"
+      alt="Tabby"
+      className={`h-5 w-auto object-contain ${className}`}
+    />
+  );
 }
 
 export default function TabbyCheckoutSnippet({
@@ -132,92 +80,95 @@ export default function TabbyCheckoutSnippet({
   className = '',
 }: TabbyCheckoutSnippetProps) {
   const { region } = useStore();
-
   const rawId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  const containerId = `riox-tabby-checkout-${rawId}`;
-
+  const containerId = `tabby-card-${rawId}`;
   const hostRef = useRef<HTMLDivElement | null>(null);
+  const [sdkReady, setSdkReady] = useState(false);
 
-  const validAmount =
-    Number.isFinite(amountAed) && amountAed > 0 ? amountAed : 0;
+  const validAmount = Number.isFinite(amountAed) && amountAed > 0 ? amountAed : 0;
 
   useEffect(() => {
-    if (
-      region !== 'UAE' ||
-      validAmount <= 0 ||
-      !TABBY_PUBLIC_KEY ||
-      !TABBY_MERCHANT_CODE
-    ) {
+    if (region !== 'UAE' || validAmount <= 0) {
+      setSdkReady(false);
       return;
     }
 
     let cancelled = false;
+    let observer: MutationObserver | null = null;
+    let verifyTimer: number | undefined;
 
-    const initialize = async () => {
-      const loaded = await loadTabbyCheckoutScript();
+    setSdkReady(false);
 
-      if (
-        cancelled ||
-        !loaded ||
-        !window.TabbyCard ||
-        !hostRef.current
-      ) {
-        if (!cancelled) {
-          console.error('RIOX: Tabby checkout SDK is unavailable.');
-        }
+    loadTabbyCheckoutScript().then((loaded) => {
+      if (cancelled || !loaded || !window.TabbyCard || !hostRef.current) {
+        if (!cancelled) setSdkReady(false);
         return;
       }
 
-      try {
-        const host = hostRef.current;
-        host.innerHTML = '';
+      const el = hostRef.current;
+      el.innerHTML = '';
 
+      const checkMounted = () => {
+        if (cancelled || !hostRef.current) return false;
+        const mounted =
+          hostRef.current.childElementCount > 0 ||
+          Boolean(hostRef.current.textContent?.trim());
+        if (mounted) {
+          setSdkReady(true);
+          observer?.disconnect();
+          if (verifyTimer) window.clearTimeout(verifyTimer);
+          return true;
+        }
+        return false;
+      };
+
+      observer = new MutationObserver(() => {
+        checkMounted();
+      });
+      observer.observe(el, { childList: true, subtree: true, characterData: true });
+
+      try {
         new window.TabbyCard({
           selector: `#${containerId}`,
           currency: 'AED',
           price: validAmount.toFixed(2),
+          installmentsCount: 4,
           lang: 'en',
-          publicKey: TABBY_PUBLIC_KEY,
-          merchantCode: TABBY_MERCHANT_CODE,
+          ...(TABBY_PUBLIC_KEY ? { publicKey: TABBY_PUBLIC_KEY } : {}),
+          ...(TABBY_MERCHANT_CODE ? { merchantCode: TABBY_MERCHANT_CODE } : {}),
         });
-      } catch (error) {
-        console.error('RIOX: Tabby checkout snippet failed:', error);
-      }
-    };
 
-    initialize();
+        if (!checkMounted()) {
+          verifyTimer = window.setTimeout(() => {
+            if (!cancelled) checkMounted();
+          }, 1500);
+        }
+      } catch {
+        if (!cancelled) setSdkReady(false);
+      }
+    });
 
     return () => {
       cancelled = true;
-
-      if (hostRef.current) {
-        hostRef.current.innerHTML = '';
-      }
+      observer?.disconnect();
+      if (verifyTimer) window.clearTimeout(verifyTimer);
     };
   }, [region, validAmount, containerId]);
 
-  if (region !== 'UAE' || validAmount <= 0) {
-    return null;
-  }
+  if (region !== 'UAE' || validAmount <= 0) return null;
 
   return (
     <div className={className}>
       <div
         id={containerId}
         ref={hostRef}
-        className="w-full min-w-0"
+        className={sdkReady ? 'min-h-[48px]' : 'min-h-[48px]'}
       />
+      {!sdkReady && (
+        <div className="rounded-lg border border-[#D4AF37]/25 bg-obsidian/60 px-3.5 py-2.5 flex items-center justify-between gap-3">
+          <TabbyLogoBadge />
+        </div>
+      )}
     </div>
-  );
-
-  
-}
-export function TabbyLogoBadge() {
-  return (
-    <img
-      src={`${import.meta.env.BASE_URL}assets/tabby-logo.svg`}
-      alt="Tabby"
-      className="h-6 w-auto object-contain"
-    />
   );
 }
