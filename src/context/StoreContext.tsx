@@ -40,36 +40,48 @@ interface StoreCtx {
 
 const Ctx = createContext<StoreCtx | null>(null);
 
-export const formatAED = (n: number) => `AED ${n.toLocaleString(undefined, { minimumFractionDigits: 0 })}`;
+export const formatAED = (n: number) =>
+  `AED ${n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 export const formatLKR = (n: number) => `Rs. ${n.toLocaleString()}`;
 
+function isPositiveFinite(n: unknown): n is number {
+  return typeof n === 'number' && Number.isFinite(n) && n > 0;
+}
+
 function resolveItemPriceForRegion(item: ExtendedCartItem, targetRegion: Region): number {
-  const fromMap = item.prices?.[item.size]?.[targetRegion === 'UAE' ? 'AED' : 'LKR'];
-  if (typeof fromMap === 'number' && Number.isFinite(fromMap) && fromMap > 0) {
+  const currencyKey = targetRegion === 'UAE' ? 'AED' : 'LKR';
+  const fromMap = item.prices?.[item.size]?.[currencyKey];
+  if (isPositiveFinite(fromMap)) {
     return fromMap;
   }
 
   if (targetRegion === 'UAE') {
-    if (typeof item.aedPrice === 'number' && Number.isFinite(item.aedPrice) && item.aedPrice > 0) {
+    if (isPositiveFinite(item.aedPrice)) {
       return item.aedPrice;
     }
-    if (typeof item.lkrPrice === 'number' && Number.isFinite(item.lkrPrice) && item.lkrPrice > 0) {
+    if (isPositiveFinite(item.lkrPrice)) {
       return Number((item.lkrPrice / FALLBACK_AED_TO_LKR).toFixed(2));
     }
-    return item.unitPrice >= 1000
-      ? Number((item.unitPrice / FALLBACK_AED_TO_LKR).toFixed(2))
-      : item.unitPrice;
+    return isPositiveFinite(item.unitPrice) ? item.unitPrice : 0;
   }
 
-  if (typeof item.lkrPrice === 'number' && Number.isFinite(item.lkrPrice) && item.lkrPrice > 0) {
+  if (isPositiveFinite(item.lkrPrice)) {
     return item.lkrPrice;
   }
-  if (typeof item.aedPrice === 'number' && Number.isFinite(item.aedPrice) && item.aedPrice > 0) {
+  if (isPositiveFinite(item.aedPrice)) {
     return Math.round(item.aedPrice * FALLBACK_AED_TO_LKR);
   }
-  return item.unitPrice < 1000
-    ? Math.round(item.unitPrice * FALLBACK_AED_TO_LKR)
-    : item.unitPrice;
+  return isPositiveFinite(item.unitPrice) ? item.unitPrice : 0;
+}
+
+function syncCartToRegion(items: ExtendedCartItem[], targetRegion: Region): ExtendedCartItem[] {
+  return items.map((item) => {
+    const nextUnitPrice = resolveItemPriceForRegion(item, targetRegion);
+    return {
+      ...item,
+      unitPrice: nextUnitPrice,
+    };
+  });
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -77,13 +89,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const saved = localStorage.getItem('riox_region');
     return saved === 'SL' || saved === 'UAE' ? saved : 'UAE';
   });
+
   const [cart, setCart] = useState<ExtendedCartItem[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem('riox_cart') ?? '[]') as ExtendedCartItem[];
+      const savedRegion = localStorage.getItem('riox_region');
+      const initialRegion: Region = savedRegion === 'SL' || savedRegion === 'UAE' ? savedRegion : 'UAE';
+      const parsed = JSON.parse(localStorage.getItem('riox_cart') ?? '[]') as ExtendedCartItem[];
+      return syncCartToRegion(Array.isArray(parsed) ? parsed : [], initialRegion);
     } catch {
       return [];
     }
   });
+
   const [giftBox, setGiftBox] = useState(false);
   const [engraving, setEngraving] = useState('');
 
@@ -99,15 +116,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const setRegion = useCallback((r: Region) => {
     setRegionState(r);
-    setCart((prev) =>
-      prev.map((item) => {
-        const nextUnitPrice = resolveItemPriceForRegion(item, r);
-        return {
-          ...item,
-          unitPrice: nextUnitPrice,
-        };
-      }),
-    );
+    setCart((prev) => syncCartToRegion(prev, r));
   }, []);
 
   const priceFor = useCallback(

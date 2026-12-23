@@ -187,7 +187,11 @@ export default function CartDrawer({ open, onClose, onCheckout }: Props) {
                 <span className="text-brandgold font-semibold">{format(subtotal, subtotal)}</span>
               </div>
               {currency === 'AED' && subtotal > 0 && (
-                <TabbyPromo amountAed={subtotal} compact />
+                <TabbyPromo
+                  key={`tabby-cart-${currency}-${subtotal}`}
+                  amountAed={subtotal}
+                  compact
+                />
               )}
               <button
                 type="button"
