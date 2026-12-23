@@ -169,14 +169,14 @@ export default function TabbyCheckoutSnippet({
   if (region !== 'UAE' || validAmount <= 0) return null;
 
   return (
-    <div className={className}>
+    <div className={`box-border w-full min-w-0 max-w-full overflow-hidden ${className}`}>
       <div
         id={containerId}
         ref={hostRef}
-        className={sdkReady ? 'min-h-[48px]' : 'min-h-[48px]'}
+        className="box-border w-full min-w-0 max-w-full min-h-[48px] overflow-hidden rounded-xl border border-[#D4AF37]/25 bg-obsidian/70 [&>div]:!w-full [&>div]:!min-w-0 [&>div]:!max-w-full [&_iframe]:!block [&_iframe]:!w-full [&_iframe]:!min-w-0 [&_iframe]:!max-w-full"
       />
       {!sdkReady && (
-        <div className="rounded-lg border border-[#D4AF37]/25 bg-obsidian/60 px-3.5 py-2.5 flex items-center justify-between gap-3">
+        <div className="mt-2 rounded-xl border border-[#D4AF37]/25 bg-obsidian/60 px-3.5 py-2.5 flex items-center justify-between gap-3">
           <TabbyLogoBadge />
         </div>
       )}
