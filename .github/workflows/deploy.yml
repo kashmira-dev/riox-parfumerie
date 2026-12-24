@@ -32,9 +32,11 @@ jobs:
 
       - name: Build
         env:
-          VITE_CLOUDINARY_CLOUD_NAME: plzaipeg
-          VITE_CLOUDINARY_UPLOAD_PRESET: himashi
-          VITE_PAYMENT_API_BASE: "https://riox-parfumerie-api.kanjibloom-official.workers.dev"
+        VITE_CLOUDINARY_CLOUD_NAME: ${{ vars.VITE_CLOUDINARY_CLOUD_NAME }}
+          VITE_CLOUDINARY_UPLOAD_PRESET: ${{ vars.VITE_CLOUDINARY_UPLOAD_PRESET }}
+          VITE_PAYMENT_API_BASE: ${{ vars.VITE_PAYMENT_API_BASE }}
+          VITE_TABBY_PUBLIC_KEY: ${{ vars.VITE_TABBY_PUBLIC_KEY }}
+          VITE_TABBY_MERCHANT_CODE: ${{ vars.VITE_TABBY_MERCHANT_CODE }}
         run: npm run build
 
       - name: Upload artifact
