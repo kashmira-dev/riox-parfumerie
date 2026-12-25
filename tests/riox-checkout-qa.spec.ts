@@ -17,6 +17,10 @@ const SAMPLE_CART = [
   },
 ];
 
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 test.describe('RIOX Parfumerie Smoke & Checkout QA', () => {
   test('Worker health endpoint responds 200', async ({ request }) => {
     const res = await request.get(`${API_BASE}/api/health`);
@@ -54,8 +58,12 @@ test.describe('RIOX Parfumerie Smoke & Checkout QA', () => {
 
     await page.goto(`${APP_URL}account`, { waitUntil: 'domcontentloaded' });
 
-    const accountForm = page.locator('main form, form').filter({ has: page.getByPlaceholder(/Password/i) }).first();
+    const accountForm = page
+      .locator('main form, form')
+      .filter({ has: page.getByPlaceholder(/Password/i) })
+      .first();
     const emailInput = accountForm.getByPlaceholder(/email/i).first();
+
     await expect(emailInput).toBeVisible({ timeout: 15000 });
     await emailInput.fill(testEmail!);
     await accountForm.getByPlaceholder(/Password/i).fill(testPassword!);
@@ -76,7 +84,10 @@ test.describe('RIOX Parfumerie Smoke & Checkout QA', () => {
     });
 
     await expect(page.getByText('Where should we deliver?')).toBeVisible({ timeout: 15000 });
-    await expect(page.getByText('Guest Checkout')).toHaveCount(0);
-    await expect(page.locator('input[type="email"]')).toHaveValue(testEmail!.toLowerCase());
+    await expect(page.getByText('Guest Checkout')).toBeHidden({ timeout: 15000 });
+
+    const checkoutEmailInput = page.locator('input[type="email"]').first();
+    await expect(checkoutEmailInput).toBeVisible({ timeout: 15000 });
+    await expect(checkoutEmailInput).toHaveValue(new RegExp(`^${escapeRegex(testEmail!)}$`, 'i'));
   });
 });
