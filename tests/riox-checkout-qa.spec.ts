@@ -60,12 +60,20 @@ test.describe('RIOX Parfumerie Smoke & Checkout QA', () => {
 
     const accountForm = page
       .locator('main form, form')
-      .filter({ has: page.getByLabel(/password/i) })
+      .filter({ has: page.locator('input[type="password"]') })
       .first();
 
-    const emailInput = accountForm.getByLabel(/email address/i);
-    const passwordInput = accountForm.getByLabel(/password/i);
-    const signInButton = accountForm.getByRole('button', { name: /^sign in$/i });
+    const emailByLabel = accountForm.getByLabel(/email address/i);
+    const emailInput = (await emailByLabel.count())
+      ? emailByLabel.first()
+      : accountForm.locator('input[type="email"], input[placeholder*="email" i]').first();
+
+    const passwordByLabel = accountForm.getByLabel(/password/i);
+    const passwordInput = (await passwordByLabel.count())
+      ? passwordByLabel.first()
+      : accountForm.locator('input[type="password"]').first();
+
+    const signInButton = accountForm.getByRole('button', { name: /sign in/i }).first();
 
     await expect(emailInput).toBeVisible({ timeout: 15000 });
     await emailInput.fill(testEmail!);
