@@ -141,6 +141,7 @@ export default function Checkout() {
   const [signedInUser, setSignedInUser] = useState<FirebaseUser | null | undefined>(() =>
     auth ? auth.currentUser : null,
   );
+  const [authReady, setAuthReady] = useState<boolean>(() => !auth);
   const [accountMode, setAccountMode] = useState<'guest' | 'auth'>(() =>
     auth?.currentUser ? 'auth' : 'guest',
   );
@@ -194,10 +195,12 @@ export default function Checkout() {
   useEffect(() => {
     if (!auth) {
       setSignedInUser(null);
+      setAuthReady(true);
       return;
     }
     return onAuthStateChanged(auth, async (currentUser) => {
       setSignedInUser(currentUser);
+      setAuthReady(true);
       if (!currentUser) {
         prefilledUidRef.current = '';
         return;
@@ -1013,7 +1016,7 @@ export default function Checkout() {
           <div className="min-w-0 space-y-8">
             {step === 1 && (
               <>
-                {signedInUser === undefined && !auth?.currentUser ? null : !isSignedIn ? (
+                {!authReady && !auth?.currentUser ? null : !isSignedIn ? (
                   <section className="rounded-2xl bg-velvet border border-[#D4AF37]/15 p-6 space-y-4">
                     <div className="flex gap-3">
                       <button
