@@ -4,6 +4,7 @@ import {
   initializeAuth,
   indexedDBLocalPersistence,
   browserLocalPersistence,
+  setPersistence,
   type Auth,
 } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
@@ -34,7 +35,7 @@ if (isFirebaseConfigured) {
     app = initializeApp(firebaseConfig);
     try {
       authInstance = initializeAuth(app, {
-        persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+        persistence: [browserLocalPersistence, indexedDBLocalPersistence],
       });
     } catch {
       authInstance = getAuth(app);
@@ -49,3 +50,9 @@ if (isFirebaseConfigured) {
 export const auth = authInstance;
 export const db = dbInstance;
 export const storage = storageInstance;
+
+export const authPersistenceReady: Promise<void> = auth
+  ? setPersistence(auth, browserLocalPersistence).catch((error) => {
+      console.warn('Firebase local persistence setup failed', error);
+    })
+  : Promise.resolve();
