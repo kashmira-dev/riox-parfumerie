@@ -36,12 +36,17 @@ test.describe('RIOX Parfumerie Smoke & Checkout QA', () => {
     await expect(page.getByText('Where should we deliver?')).toBeVisible();
   });
 
+  test('Unauthenticated visitor is blocked from admin console', async ({ page }) => {
+    await page.goto(`${APP_URL}admin`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText(/RIOX ADMIN SIGN IN/i)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/RIOX ATELIER CONSOLE/i)).toHaveCount(0);
+  });
+
   test('Signed-in user hides guest banner and prefills profile fields', async ({ page }) => {
-    const testEmail = env.RIOX_TEST_EMAIL?.trim();
-    const testPassword = env.RIOX_TEST_PASSWORD;
+    const testEmail = (env.RIOX_TEST_EMAIL || env.QA_USER_EMAIL)?.trim();
+    const testPassword = env.RIOX_TEST_PASSWORD || env.QA_USER_PASSWORD;
     test.skip(!testEmail || !testPassword, 'Set RIOX_TEST_EMAIL & RIOX_TEST_PASSWORD for auth test');
 
-    // Seed cart before opening app so SPA navigation keeps Firebase Auth in memory
     await page.addInitScript((cart) => {
       localStorage.setItem('riox_region', 'UAE');
       localStorage.setItem('riox_cart', JSON.stringify(cart));
@@ -55,7 +60,6 @@ test.describe('RIOX Parfumerie Smoke & Checkout QA', () => {
     await page.getByPlaceholder(/Password/i).fill(testPassword!);
     await page.locator('form button[type="submit"]').last().click();
 
-    // Wait for either VIP dashboard or explicit Firebase auth error
     const memberBadge = page.getByText(/RioX Privé Member/i);
     const authErrorBanner = page.locator('.text-red-300').first();
 
@@ -65,7 +69,6 @@ test.describe('RIOX Parfumerie Smoke & Checkout QA', () => {
       throw new Error(`Login failed on /account: ${errText}`);
     }
 
-    // Navigate via SPA route without wiping in-memory Firebase auth state
     await page.evaluate(() => {
       window.history.pushState({}, '', '/riox-parfumerie/checkout');
       window.dispatchEvent(new PopStateEvent('popstate'));
