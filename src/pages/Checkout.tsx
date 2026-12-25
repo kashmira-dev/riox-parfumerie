@@ -7,10 +7,15 @@ import {
 import { doc, getDoc } from 'firebase/firestore';
 import Modal from '@/components/Modal';
 import { useStore } from '@/context/StoreContext';
-import { createOrder } from '@/services/dataService';
+import { createOrder, getUserProfile } from '@/services/dataService';
 import { auth, db, isFirebaseConfigured } from '@/firebase';
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
-import type { Order, OrderItem } from '@/types';
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  type User as FirebaseUser,
+} from 'firebase/auth';
+import type { Order, OrderItem, UserProfile } from '@/types';
 import {
   EMIRATES,
   SL_DISTRICTS,
@@ -133,7 +138,12 @@ export default function Checkout() {
   const [searchParams] = useSearchParams();
   const { region, cart, subtotal, format, clearCart, giftBox, engraving } = useStore();
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [accountMode, setAccountMode] = useState<'guest' | 'auth'>('guest');
+  const [signedInUser, setSignedInUser] = useState<FirebaseUser | null | undefined>(() =>
+    auth ? auth.currentUser : null,
+  );
+  const [accountMode, setAccountMode] = useState<'guest' | 'auth'>(() =>
+    auth?.currentUser ? 'auth' : 'guest',
+  );
   const [registerMode, setRegisterMode] = useState(false);
   const [email, setEmail] = useState(() => auth?.currentUser?.email ?? '');
   const [password, setPassword] = useState('');
@@ -161,6 +171,57 @@ export default function Checkout() {
   const [gatewayBusy, setGatewayBusy] = useState(false);
 
   const processedReturnKeyRef = useRef<string>('');
+  const prefilledUidRef = useRef<string>('');
+
+  const applyProfileToForm = useCallback((u: FirebaseUser, profile: UserProfile | null) => {
+    const cleanEmail = normalizeEmail(u.email || profile?.email || '');
+    if (cleanEmail) setEmail((prev) => prev.trim() || cleanEmail);
+
+    const resolvedName = (profile?.name || u.displayName || '').trim();
+    if (resolvedName) setName((prev) => prev.trim() || resolvedName);
+
+    if (profile?.phone?.trim()) {
+      setPhone((prev) => prev.trim() || profile.phone!.trim());
+    }
+    if (profile?.defaultEmirateOrDistrict?.trim()) {
+      setArea((prev) => prev || profile.defaultEmirateOrDistrict!.trim());
+    }
+    if (profile?.defaultAddressLine?.trim()) {
+      setAddress((prev) => prev.trim() || profile.defaultAddressLine!.trim());
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!auth) {
+      setSignedInUser(null);
+      return;
+    }
+    return onAuthStateChanged(auth, async (currentUser) => {
+      setSignedInUser(currentUser);
+      if (!currentUser) {
+        prefilledUidRef.current = '';
+        return;
+      }
+
+      setAccountMode('auth');
+      if (currentUser.email) {
+        setEmail((prev) => prev.trim() || normalizeEmail(currentUser.email!));
+      }
+      if (currentUser.displayName) {
+        setName((prev) => prev.trim() || currentUser.displayName!);
+      }
+
+      if (prefilledUidRef.current === currentUser.uid) return;
+      prefilledUidRef.current = currentUser.uid;
+
+      try {
+        const profile = await getUserProfile(currentUser.uid);
+        applyProfileToForm(currentUser, profile);
+      } catch {
+        // Keep auth fallback fields if profile fetch fails
+      }
+    });
+  }, [applyProfileToForm]);
 
   const deliveryFee = useMemo(
     () =>
@@ -516,9 +577,13 @@ export default function Checkout() {
       if (registerMode) {
         const cred = await createUserWithEmailAndPassword(auth, cleanAuthEmail, password);
         if (cred.user?.email) setEmail(cred.user.email);
+        const profile = await getUserProfile(cred.user.uid).catch(() => null);
+        applyProfileToForm(cred.user, profile);
       } else {
         const cred = await signInWithEmailAndPassword(auth, cleanAuthEmail, password);
         if (cred.user?.email) setEmail(cred.user.email);
+        const profile = await getUserProfile(cred.user.uid).catch(() => null);
+        applyProfileToForm(cred.user, profile);
       }
     } catch (err) {
       const code = (err as { code?: string }).code ?? '';
@@ -714,8 +779,10 @@ export default function Checkout() {
       ...((i as typeof i & { sku?: string }).sku ? { sku: (i as typeof i & { sku?: string }).sku } : {}),
     }));
     const activePayment: PaymentKey = region === 'SL' ? 'cod' : payment;
+    const activeUid = auth?.currentUser?.uid ?? signedInUser?.uid;
     const order: Order = {
       id,
+      ...(activeUid ? { userId: activeUid } : {}),
       region,
       status: 'Pending',
       customerName: name.trim(),
@@ -944,59 +1011,61 @@ export default function Checkout() {
           <div className="min-w-0 space-y-8">
             {step === 1 && (
               <>
-                <section className="rounded-2xl bg-velvet border border-[#D4AF37]/15 p-6 space-y-4">
-                  <div className="flex gap-3">
-                    <button
-                      onClick={() => setAccountMode('guest')}
-                      className={`flex-1 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-left transition-all ${
-                        accountMode === 'guest' ? 'border-gold bg-gold/10' : 'border-[#D4AF37]/15 hover:border-[#D4AF37]/40'
-                      }`}
-                    >
-                      <UserX size={18} className={accountMode === 'guest' ? 'text-gold' : 'text-ivory/40'} />
-                      <div>
-                        <p className="text-sm font-medium text-ivory">Guest Checkout</p>
-                        <p className="text-xs text-ivory/50">Fastest — no account needed</p>
-                      </div>
-                    </button>
-                    <button
-                      onClick={() => setAccountMode('auth')}
-                      className={`flex-1 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-left transition-all ${
-                        accountMode === 'auth' ? 'border-gold bg-gold/10' : 'border-[#D4AF37]/15 hover:border-[#D4AF37]/40'
-                      }`}
-                    >
-                      <User size={18} className={accountMode === 'auth' ? 'text-gold' : 'text-ivory/40'} />
-                      <div>
-                        <p className="text-sm font-medium text-ivory">Sign In / Register</p>
-                        <p className="text-xs text-ivory/50">Save orders to your account</p>
-                      </div>
-                    </button>
-                  </div>
-
-                  {accountMode === 'auth' && (
-                    <div className="space-y-3 pt-1">
-                      <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" className={inputCls} />
-                      <div className="grid grid-cols-[1fr_auto] gap-2">
-                        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (min 6 characters)" className={inputCls} />
-                        <button
-                          type="button"
-                          onClick={accountSignIn}
-                          disabled={authBusy || !email.trim() || password.length < 6}
-                          className="rounded-lg border border-gold/40 px-4 text-xs font-medium text-champagne hover:bg-gold/10 transition-colors disabled:opacity-40"
-                        >
-                          {authBusy ? <Loader2 size={14} className="animate-spin" /> : 'Continue'}
-                        </button>
-                      </div>
-                      {authError && <p className="text-xs text-red-400">{authError}</p>}
+                {signedInUser === undefined ? null : !signedInUser ? (
+                  <section className="rounded-2xl bg-velvet border border-[#D4AF37]/15 p-6 space-y-4">
+                    <div className="flex gap-3">
                       <button
-                        type="button"
-                        onClick={() => { setRegisterMode(!registerMode); setAuthError(''); }}
-                        className="text-xs text-gold hover:text-champagne transition-colors"
+                        onClick={() => setAccountMode('guest')}
+                        className={`flex-1 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-left transition-all ${
+                          accountMode === 'guest' ? 'border-gold bg-gold/10' : 'border-[#D4AF37]/15 hover:border-[#D4AF37]/40'
+                        }`}
                       >
-                        {registerMode ? 'Already have an account? Sign in' : 'New client? Create an account'}
+                        <UserX size={18} className={accountMode === 'guest' ? 'text-gold' : 'text-ivory/40'} />
+                        <div>
+                          <p className="text-sm font-medium text-ivory">Guest Checkout</p>
+                          <p className="text-xs text-ivory/50">Fastest — no account needed</p>
+                        </div>
+                      </button>
+                      <button
+                        onClick={() => setAccountMode('auth')}
+                        className={`flex-1 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-left transition-all ${
+                          accountMode === 'auth' ? 'border-gold bg-gold/10' : 'border-[#D4AF37]/15 hover:border-[#D4AF37]/40'
+                        }`}
+                      >
+                        <User size={18} className={accountMode === 'auth' ? 'text-gold' : 'text-ivory/40'} />
+                        <div>
+                          <p className="text-sm font-medium text-ivory">Sign In / Register</p>
+                          <p className="text-xs text-ivory/50">Save orders to your account</p>
+                        </div>
                       </button>
                     </div>
-                  )}
-                </section>
+
+                    {accountMode === 'auth' && (
+                      <div className="space-y-3 pt-1">
+                        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" className={inputCls} />
+                        <div className="grid grid-cols-[1fr_auto] gap-2">
+                          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (min 6 characters)" className={inputCls} />
+                          <button
+                            type="button"
+                            onClick={accountSignIn}
+                            disabled={authBusy || !email.trim() || password.length < 6}
+                            className="rounded-lg border border-gold/40 px-4 text-xs font-medium text-champagne hover:bg-gold/10 transition-colors disabled:opacity-40"
+                          >
+                            {authBusy ? <Loader2 size={14} className="animate-spin" /> : 'Continue'}
+                          </button>
+                        </div>
+                        {authError && <p className="text-xs text-red-400">{authError}</p>}
+                        <button
+                          type="button"
+                          onClick={() => { setRegisterMode(!registerMode); setAuthError(''); }}
+                          className="text-xs text-gold hover:text-champagne transition-colors"
+                        >
+                          {registerMode ? 'Already have an account? Sign in' : 'New client? Create an account'}
+                        </button>
+                      </div>
+                    )}
+                  </section>
+                ) : null}
 
                 <section className="relative overflow-hidden rounded-2xl bg-velvet border border-[#F5D061]/25 p-6 space-y-4 spotlight-gold">
                   <h2 className="font-serif text-xl text-white">Where should we deliver?</h2>
