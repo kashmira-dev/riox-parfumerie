@@ -25,23 +25,32 @@ export default function Admin() {
   });
 
   useEffect(() => {
-    if (!db) return;
-    const unsubscribe = onSnapshot(collection(db, 'orders'), (snap) => {
-      let uae = 0;
-      let sl = 0;
-      snap.forEach((d) => {
-        const data = d.data() as {
-          region?: string;
-          status?: string;
-          isDeleted?: boolean;
-        };
-        if (data.isDeleted !== true && data.status === 'Pending') {
-          if (data.region === 'UAE') uae += 1;
-          if (data.region === 'SL') sl += 1;
-        }
-      });
-      setPendingCounts({ UAE: uae, SL: sl });
-    });
+    const firestore = db;
+    if (!firestore) return;
+
+    const unsubscribe = onSnapshot(
+      collection(firestore, 'orders'),
+      (snap) => {
+        let uae = 0;
+        let sl = 0;
+        snap.forEach((d) => {
+          const data = d.data() as {
+            region?: string;
+            status?: string;
+            isDeleted?: boolean;
+          };
+          if (data.isDeleted !== true && data.status === 'Pending') {
+            if (data.region === 'UAE') uae += 1;
+            if (data.region === 'SL') sl += 1;
+          }
+        });
+        setPendingCounts({ UAE: uae, SL: sl });
+      },
+      () => {
+        setPendingCounts({ UAE: 0, SL: 0 });
+      }
+    );
+
     return () => unsubscribe();
   }, []);
 
@@ -70,7 +79,11 @@ export default function Admin() {
               </div>
               <button
                 type="button"
-                onClick={() => signOut(auth!)}
+                onClick={() => {
+                  if (auth) {
+                    void signOut(auth);
+                  }
+                }}
                 className="inline-flex items-center gap-2 rounded-full border border-[#D4AF37]/25 px-4 py-2 text-xs text-ivory/70 hover:text-gold hover:border-gold transition-colors"
               >
                 <LogOut size={13} /> Sign Out

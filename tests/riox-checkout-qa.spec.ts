@@ -1,0 +1,78 @@
+import { test, expect } from '@playwright/test';
+
+const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
+
+const APP_URL = (env.RIOX_APP_URL || 'https://kashmira-dev.github.io/riox-parfumerie/').replace(/\/?$/, '/');
+const API_BASE = 'https://riox-parfumerie-api.kanjibloom-official.workers.dev';
+
+const SAMPLE_CART = [
+  {
+    perfumeId: 'test-perfume-1',
+    name: 'Lattafa Ramz Gold',
+    subtitle: 'Extrait de Parfum',
+    image: 'https://via.placeholder.com/100',
+    size: '100ml',
+    qty: 1,
+    unitPrice: 89,
+  },
+];
+
+test.describe('RIOX Parfumerie Smoke & Checkout QA', () => {
+  test('Worker health endpoint responds 200', async ({ request }) => {
+    const res = await request.get(`${API_BASE}/api/health`);
+    expect(res.status()).toBe(200);
+  });
+
+  test('Guest sees Sign In / Register option on checkout', async ({ page }) => {
+    await page.addInitScript((cart) => {
+      localStorage.setItem('riox_region', 'UAE');
+      localStorage.setItem('riox_cart', JSON.stringify(cart));
+    }, SAMPLE_CART);
+
+    await page.goto(`${APP_URL}checkout`, { waitUntil: 'domcontentloaded' });
+
+    await expect(page.getByText('Guest Checkout')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText('Sign In / Register')).toBeVisible();
+    await expect(page.getByText('Where should we deliver?')).toBeVisible();
+  });
+
+  test('Signed-in user hides guest banner and prefills profile fields', async ({ page }) => {
+    const testEmail = env.RIOX_TEST_EMAIL?.trim();
+    const testPassword = env.RIOX_TEST_PASSWORD;
+    test.skip(!testEmail || !testPassword, 'Set RIOX_TEST_EMAIL & RIOX_TEST_PASSWORD for auth test');
+
+    // Seed cart before opening app so SPA navigation keeps Firebase Auth in memory
+    await page.addInitScript((cart) => {
+      localStorage.setItem('riox_region', 'UAE');
+      localStorage.setItem('riox_cart', JSON.stringify(cart));
+    }, SAMPLE_CART);
+
+    await page.goto(`${APP_URL}account`, { waitUntil: 'domcontentloaded' });
+
+    const emailInput = page.getByPlaceholder('Email address');
+    await expect(emailInput).toBeVisible({ timeout: 15000 });
+    await emailInput.fill(testEmail!);
+    await page.getByPlaceholder(/Password/i).fill(testPassword!);
+    await page.locator('form button[type="submit"]').last().click();
+
+    // Wait for either VIP dashboard or explicit Firebase auth error
+    const memberBadge = page.getByText(/RioX Privé Member/i);
+    const authErrorBanner = page.locator('.text-red-300').first();
+
+    await expect(memberBadge.or(authErrorBanner)).toBeVisible({ timeout: 20000 });
+    if (await authErrorBanner.isVisible()) {
+      const errText = await authErrorBanner.innerText();
+      throw new Error(`Login failed on /account: ${errText}`);
+    }
+
+    // Navigate via SPA route without wiping in-memory Firebase auth state
+    await page.evaluate(() => {
+      window.history.pushState({}, '', '/riox-parfumerie/checkout');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+
+    await expect(page.getByText('Where should we deliver?')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText('Guest Checkout')).toHaveCount(0);
+    await expect(page.locator('input[type="email"]')).toHaveValue(testEmail!.toLowerCase());
+  });
+});
