@@ -54,11 +54,12 @@ test.describe('RIOX Parfumerie Smoke & Checkout QA', () => {
 
     await page.goto(`${APP_URL}account`, { waitUntil: 'domcontentloaded' });
 
-    const emailInput = page.getByPlaceholder('Email address');
+    const accountForm = page.locator('main form, form').filter({ has: page.getByPlaceholder(/Password/i) }).first();
+    const emailInput = accountForm.getByPlaceholder(/email/i).first();
     await expect(emailInput).toBeVisible({ timeout: 15000 });
     await emailInput.fill(testEmail!);
-    await page.getByPlaceholder(/Password/i).fill(testPassword!);
-    await page.locator('form button[type="submit"]').last().click();
+    await accountForm.getByPlaceholder(/Password/i).fill(testPassword!);
+    await accountForm.locator('button[type="submit"]').last().click();
 
     const memberBadge = page.getByText(/RioX Privé Member/i);
     const authErrorBanner = page.locator('.text-red-300').first();
