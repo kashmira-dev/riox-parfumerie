@@ -210,7 +210,7 @@ export default function Account() {
       };
       await upsertUserProfile(user.uid, updates);
       setProfile((prev) => ({ ...(prev ?? { uid: user.uid, email: updates.email }), ...updates }));
-      setInfo('Profile details saved to users collection.');
+      setInfo('Profile details saved.');
     } catch {
       setError('Could not save profile details.');
     } finally {
@@ -504,7 +504,7 @@ export default function Account() {
           </button>
         </div>
 
-        {/* Saved Profile Details (`users/{uid}`) */}
+        {/* Saved Profile Details */}
         <form
           onSubmit={handleSaveProfile}
           className="rounded-3xl bg-[#111115]/90 border border-[#D4AF37]/20 p-6 sm:p-8 space-y-4"
