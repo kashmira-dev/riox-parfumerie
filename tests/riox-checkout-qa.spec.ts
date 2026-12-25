@@ -67,7 +67,19 @@ test.describe('RIOX Parfumerie Smoke & Checkout QA', () => {
     await expect(emailInput).toBeVisible({ timeout: 15000 });
     await emailInput.fill(testEmail!);
     await accountForm.getByPlaceholder(/Password/i).fill(testPassword!);
+
+    const signInResponsePromise = page.waitForResponse(
+      (res) => res.url().includes('accounts:signInWithPassword') && res.request().method() === 'POST',
+      { timeout: 20000 },
+    );
+
     await accountForm.locator('button[type="submit"]').last().click();
+
+    const signInRes = await signInResponsePromise;
+    if (!signInRes.ok()) {
+      const errBody = await signInRes.text();
+      throw new Error(`Firebase signInWithPassword failed: ${signInRes.status()} ${errBody}`);
+    }
 
     const memberBadge = page.getByText(/RioX Privé Member/i);
     const authErrorBanner = page.locator('.text-red-300').first();
@@ -78,7 +90,24 @@ test.describe('RIOX Parfumerie Smoke & Checkout QA', () => {
       throw new Error(`Login failed on /account: ${errText}`);
     }
 
-    await page.goto(`${APP_URL}checkout`, { waitUntil: 'networkidle' });
+    // Allow Firebase IndexedDB/local persistence to flush before SPA navigation.
+    await page.waitForTimeout(400);
+
+    // Prefer client-side SPA navigation so GitHub Pages 404 fallback does not trigger a hard reload.
+    const checkoutLink = page
+      .locator('a[href$="/checkout"], button')
+      .filter({ hasText: /checkout/i })
+      .first();
+
+    if (await checkoutLink.isVisible().catch(() => false)) {
+      await checkoutLink.click();
+    } else {
+      await page.evaluate(() => {
+        const base = window.location.pathname.replace(/\/account\/?$/, '');
+        window.history.pushState({}, '', `${base}/checkout`);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+    }
 
     await expect(page.getByText('Where should we deliver?')).toBeVisible({ timeout: 15000 });
     await expect(page.getByText('Guest Checkout')).toBeHidden({ timeout: 15000 });
