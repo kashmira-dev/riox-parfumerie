@@ -4,7 +4,7 @@ import AdminGate from '@/pages/AdminGate';
 import { OrdersTab } from '@/pages/OrdersTab';
 import CatalogTab from '@/pages/CatalogTab';
 import FeedbackTab from '@/pages/FeedbackTab';
-import { signOut } from 'firebase/auth';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { auth, db } from '@/firebase';
 
@@ -17,6 +17,8 @@ const TABS = [
 
 type TabKey = (typeof TABS)[number]['key'];
 
+const STORE_HOME_HREF = (import.meta.env.BASE_URL || '/').replace(/\/?$/, '/');
+
 export default function Admin() {
   const [tab, setTab] = useState<TabKey>('uae');
   const [pendingCounts, setPendingCounts] = useState<{ UAE: number; SL: number }>({
@@ -25,33 +27,49 @@ export default function Admin() {
   });
 
   useEffect(() => {
+    const firebaseAuth = auth;
     const firestore = db;
-    if (!firestore) return;
+    if (!firebaseAuth || !firestore) return;
 
-    const unsubscribe = onSnapshot(
-      collection(firestore, 'orders'),
-      (snap) => {
-        let uae = 0;
-        let sl = 0;
-        snap.forEach((d) => {
-          const data = d.data() as {
-            region?: string;
-            status?: string;
-            isDeleted?: boolean;
-          };
-          if (data.isDeleted !== true && data.status === 'Pending') {
-            if (data.region === 'UAE') uae += 1;
-            if (data.region === 'SL') sl += 1;
-          }
-        });
-        setPendingCounts({ UAE: uae, SL: sl });
-      },
-      () => {
+    let unsubscribeOrders: (() => void) | undefined;
+
+    const unsubscribeAuth = onAuthStateChanged(firebaseAuth, (currentUser) => {
+      unsubscribeOrders?.();
+      unsubscribeOrders = undefined;
+
+      if (!currentUser) {
         setPendingCounts({ UAE: 0, SL: 0 });
+        return;
       }
-    );
 
-    return () => unsubscribe();
+      unsubscribeOrders = onSnapshot(
+        collection(firestore, 'orders'),
+        (snap) => {
+          let uae = 0;
+          let sl = 0;
+          snap.forEach((d) => {
+            const data = d.data() as {
+              region?: string;
+              status?: string;
+              isDeleted?: boolean;
+            };
+            if (data.isDeleted !== true && data.status === 'Pending') {
+              if (data.region === 'UAE') uae += 1;
+              if (data.region === 'SL') sl += 1;
+            }
+          });
+          setPendingCounts({ UAE: uae, SL: sl });
+        },
+        () => {
+          setPendingCounts({ UAE: 0, SL: 0 });
+        }
+      );
+    });
+
+    return () => {
+      unsubscribeOrders?.();
+      unsubscribeAuth();
+    };
   }, []);
 
   return (
@@ -62,7 +80,7 @@ export default function Admin() {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-4">
                 <a
-                  href="/"
+                  href={STORE_HOME_HREF}
                   className="text-ivory/50 hover:text-gold transition-colors"
                   aria-label="Back to store"
                 >

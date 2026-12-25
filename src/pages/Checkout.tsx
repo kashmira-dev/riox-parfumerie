@@ -229,36 +229,31 @@ export default function Checkout() {
       }
     });
 
-    if (!auth) {
-      setSignedInUser(null);
+    const firebaseAuth = auth;
+    void firebaseAuth.authStateReady().then(async () => {
+      if (cancelled) return;
+      const currentUser = firebaseAuth.currentUser;
+      setSignedInUser(currentUser);
       setAuthReady(true);
-      setAccountMode('guest');
-    } else {
-      const firebaseAuth = auth;
-      void firebaseAuth.authStateReady().then(async () => {
-        if (cancelled) return;
-        const currentUser = firebaseAuth.currentUser;
-        setSignedInUser(currentUser);
-        setAuthReady(true);
-        if (currentUser) {
-          setAccountMode('auth');
-          if (currentUser.email) {
-            setEmail((prev) => prev.trim() || normalizeEmail(currentUser.email!));
-          }
-          if (prefilledUidRef.current !== currentUser.uid) {
-            prefilledUidRef.current = currentUser.uid;
-            try {
-              const profile = await getUserProfile(currentUser.uid);
-              if (!cancelled) applyProfileToForm(currentUser, profile);
-            } catch {
-              // Keep auth fallback fields if profile fetch fails
-            }
-          }
-        } else {
-          setAccountMode('guest');
+      if (currentUser) {
+        setAccountMode('auth');
+        if (currentUser.email) {
+          setEmail((prev) => prev.trim() || normalizeEmail(currentUser.email!));
         }
-      });
-    }
+        if (prefilledUidRef.current !== currentUser.uid) {
+          prefilledUidRef.current = currentUser.uid;
+          try {
+            const profile = await getUserProfile(currentUser.uid);
+            if (!cancelled) applyProfileToForm(currentUser, profile);
+          } catch {
+            // Keep auth fallback fields if profile fetch fails
+          }
+        }
+      } else {
+        setAccountMode('guest');
+      }
+    });
+
     return () => {
       cancelled = true;
       unsubscribe();
@@ -996,7 +991,7 @@ export default function Checkout() {
             key: 'tabby',
             icon: Landmark,
             title: 'Pay later with Tabby',
-            desc: '',
+            desc: 'Split into 4 interest-free payments',
             badge: 'tabby',
           },
           { key: 'cod', icon: Banknote, title: 'Cash on Delivery', desc: 'Confirm via WhatsApp & pay courier upon arrival' },
@@ -1183,47 +1178,36 @@ export default function Checkout() {
             )}
 
             {step === 2 && (
-              <section className="rounded-2xl bg-velvet border border-[#D4AF37]/15 p-6 space-y-4 overflow-hidden">
-                <h2 className="font-serif text-xl text-champagne">Payment Method</h2>
+              <section className="rounded-2xl bg-velvet border border-[#D4AF37]/15 p-6 space-y-3 overflow-hidden">
+                <h2 className="font-serif text-xl text-champagne mb-1">Payment Method</h2>
                 {payCards.map(({ key, icon: Icon, title, desc }) => (
                   <div key={key} className="min-w-0">
                     <button
                       type="button"
                       onClick={() => handlePaymentMethodChange(key)}
-                      className={`w-full flex items-center gap-4 rounded-xl border px-4 py-3.5 text-left transition-all ${
+                      className={`w-full min-h-[84px] flex items-center gap-4 rounded-xl border px-4 py-4 text-left transition-all ${
                         payment === key ? 'border-gold bg-gold/10' : 'border-[#D4AF37]/15 hover:border-[#D4AF37]/40'
                       }`}
                     >
-                      {key === 'tabby' ? (
-                        <TabbyLogoBadge />
-                      ) : (
-                        <Icon size={20} className={payment === key ? 'text-gold' : 'text-ivory/40'} />
-                      )}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <p className="text-sm font-medium text-ivory">{title}</p>
-                        </div>
-                        {desc && <p className="text-xs text-ivory/50">{desc}</p>}
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center">
+                        {key === 'tabby' ? (
+                          <TabbyLogoBadge />
+                        ) : (
+                          <Icon size={20} className={payment === key ? 'text-gold' : 'text-ivory/40'} />
+                        )}
                       </div>
-                      <span className={`h-4 w-4 shrink-0 rounded-full border-2 ${payment === key ? 'border-gold bg-gold' : 'border-ivory/25'}`} />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-ivory leading-snug">{title}</p>
+                        {desc && <p className="text-xs text-ivory/50 leading-snug mt-0.5">{desc}</p>}
+                      </div>
+                      <span
+                        className={`h-4 w-4 shrink-0 rounded-full border-2 ${
+                          payment === key ? 'border-gold bg-gold' : 'border-ivory/25'
+                        }`}
+                      />
                     </button>
                     {key === 'tabby' && payment === 'tabby' && (
                       <TabbyCheckoutSnippet amountAed={total} className="mt-2 w-full overflow-hidden rounded-xl" />
-                    )}
-                    {key === 'cod' && region === 'UAE' && payment === 'cod' && (
-                      <div className="mt-2 rounded-lg border border-[#D4AF37]/20 bg-obsidian/50 p-3 text-xs text-ivory/75 flex flex-wrap items-center justify-between gap-2">
-                        <span>Dubai COD WhatsApp support available</span>
-                        <a
-                          href={`https://wa.me/${UAE_COD_WHATSAPP}?text=${encodeURIComponent(
-                            'Hello RIOX Parfumerie, I would like to confirm my UAE Cash on Delivery order.',
-                          )}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-gold underline hover:text-champagne"
-                        >
-                          Message Now →
-                        </a>
-                      </div>
                     )}
                   </div>
                 ))}
@@ -1354,7 +1338,7 @@ export default function Checkout() {
               {gatewayBusy && <Loader2 size={15} className="animate-spin" />}
               {gatewayModal === 'ziina'
                 ? `Complete Ziina Payment — ${format(pendingOrder.total, pendingOrder.total)}`
-                : `Pay later with Tabby — 4 × AED ${(pendingOrder.total / 4).toFixed(2)}`}
+                : `Pay later with Tabby — ${format(pendingOrder.total, pendingOrder.total)}`}
             </button>
           </div>
         )}
