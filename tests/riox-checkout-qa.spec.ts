@@ -48,7 +48,7 @@ test.describe('RIOX Parfumerie Smoke & Checkout QA', () => {
 
   test('Signed-in user hides guest banner and prefills profile fields', async ({ page }) => {
     const testEmail = (env.RIOX_TEST_EMAIL || env.QA_USER_EMAIL)?.trim();
-    const testPassword = env.RIOX_TEST_PASSWORD || env.QA_USER_PASSWORD;
+    const testPassword = (env.RIOX_TEST_PASSWORD || env.QA_USER_PASSWORD)?.trim();
     test.skip(!testEmail || !testPassword, 'Set RIOX_TEST_EMAIL & RIOX_TEST_PASSWORD for auth test');
 
     await page.addInitScript((cart) => {
@@ -58,22 +58,20 @@ test.describe('RIOX Parfumerie Smoke & Checkout QA', () => {
 
     await page.goto(`${APP_URL}account`, { waitUntil: 'domcontentloaded' });
 
-    const accountForm = page
-      .locator('main form, form')
-      .filter({ has: page.getByPlaceholder(/Password/i) })
-      .first();
-    const emailInput = accountForm.getByPlaceholder(/email/i).first();
+    const emailInput = page.getByLabel(/email address/i);
+    const passwordInput = page.getByLabel(/password/i);
+    const signInButton = page.getByRole('button', { name: /^sign in$/i });
 
     await expect(emailInput).toBeVisible({ timeout: 15000 });
     await emailInput.fill(testEmail!);
-    await accountForm.getByPlaceholder(/Password/i).fill(testPassword!);
+    await passwordInput.fill(testPassword!);
 
     const signInResponsePromise = page.waitForResponse(
       (res) => res.url().includes('accounts:signInWithPassword') && res.request().method() === 'POST',
       { timeout: 20000 },
     );
 
-    await accountForm.locator('button[type="submit"]').last().click();
+    await signInButton.click();
 
     const signInRes = await signInResponsePromise;
     if (!signInRes.ok()) {
