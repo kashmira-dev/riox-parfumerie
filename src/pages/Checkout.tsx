@@ -24,6 +24,18 @@ type PaymentKey = 'ziina' | 'tabby' | 'cod';
 
 const API_BASE = ((import.meta.env.VITE_PAYMENT_API_BASE as string | undefined) ?? '').replace(/\/+$/, '');
 const UAE_COD_WHATSAPP = '971568503293';
+const PENDING_RETURN_DRAFT_KEY = 'riox_pending_gateway_draft_v1';
+
+interface PendingGatewayDraft {
+  orderId: string;
+  accountMode: 'guest' | 'auth';
+  name: string;
+  email: string;
+  phone: string;
+  area: string;
+  address: string;
+  createdAt: number;
+}
 
 function getAppReturnBaseUrl(): string {
   const origin = window.location.origin.replace(/\/+$/, '');
@@ -39,6 +51,81 @@ function getAppReturnBaseUrl(): string {
 
 function normalizeEmail(raw: string): string {
   return raw.trim().toLowerCase();
+}
+
+function savePendingGatewayDraft(draft: PendingGatewayDraft): void {
+  const payload = JSON.stringify(draft);
+  try {
+    sessionStorage.setItem(PENDING_RETURN_DRAFT_KEY, payload);
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    localStorage.setItem(PENDING_RETURN_DRAFT_KEY, payload);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function readPendingGatewayDraft(orderId?: string): PendingGatewayDraft | null {
+  const candidates: (string | null)[] = [];
+  try {
+    candidates.push(sessionStorage.getItem(PENDING_RETURN_DRAFT_KEY));
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    candidates.push(localStorage.getItem(PENDING_RETURN_DRAFT_KEY));
+  } catch {
+    // ignore storage errors
+  }
+
+  for (const raw of candidates) {
+    if (!raw) continue;
+    try {
+      const parsed = JSON.parse(raw) as PendingGatewayDraft;
+      if (!parsed || typeof parsed !== 'object') continue;
+      if (Date.now() - (parsed.createdAt ?? 0) > 24 * 60 * 60 * 1000) continue;
+      if (orderId && parsed.orderId && parsed.orderId.toUpperCase() !== orderId.toUpperCase()) {
+        continue;
+      }
+      return parsed;
+    } catch {
+      // try next
+    }
+  }
+  return null;
+}
+
+function clearPendingGatewayDraft(): void {
+  try {
+    sessionStorage.removeItem(PENDING_RETURN_DRAFT_KEY);
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    localStorage.removeItem(PENDING_RETURN_DRAFT_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function buildCodWhatsAppUrl(order: Order): string {
+  const waNumber = order.region === 'UAE' ? UAE_COD_WHATSAPP : getWhatsAppNumberForRegion(order.region);
+  const waText = encodeURIComponent(
+    `Hello RIOX Parfumerie, I would like to confirm my Cash on Delivery order:\n\n` +
+    `Order ID: ${order.id}\nName: ${order.customerName}\nPhone: ${order.phone}\n` +
+    `Delivery: ${order.emirateOrDistrict}, ${order.addressLine}\n\n` +
+    order.items
+      .map((i) => `• ${i.name} (${i.size === 'discovery' ? 'Discovery Set' : i.size}) × ${i.qty} — ${order.currency === 'AED' ? 'AED ' : 'Rs. '}${(i.unitPrice * i.qty).toLocaleString()}`)
+      .join('\n') +
+    `\n\nSubtotal: ${order.currency === 'AED' ? 'AED ' : 'Rs. '}${order.subtotal.toLocaleString()}` +
+    `\nDelivery: ${order.deliveryFee === 0 ? 'FREE' : order.currency === 'AED' ? 'AED ' + order.deliveryFee : 'Rs. ' + order.deliveryFee}` +
+    `\nTotal: ${order.currency === 'AED' ? 'AED ' : 'Rs. '}${order.total.toLocaleString()}` +
+    `\nPayment: Cash on Delivery` +
+    (order.giftBox ? `\nGift box: Yes${order.engravingNote ? ` (engraving: "${order.engravingNote}")` : ''}` : ''),
+  );
+  return `https://wa.me/${waNumber}?text=${waText}`;
 }
 
 export default function Checkout() {
@@ -66,13 +153,115 @@ export default function Checkout() {
   } | null>(null);
   const [confirmed, setConfirmed] = useState<Order | null>(null);
   const [ziinaRedirect, setZiinaRedirect] = useState<string | null>(null);
+  const [retryOrderId, setRetryOrderId] = useState<string | null>(null);
+  const [retryOrderSnapshot, setRetryOrderSnapshot] = useState<Order | null>(null);
 
-  // Website-internal payment modal state for Ziina & Tabby (no WhatsApp redirect)
   const [gatewayModal, setGatewayModal] = useState<'ziina' | 'tabby' | null>(null);
   const [pendingOrder, setPendingOrder] = useState<Order | null>(null);
   const [gatewayBusy, setGatewayBusy] = useState(false);
 
   const processedReturnKeyRef = useRef<string>('');
+
+  const deliveryFee = useMemo(
+    () =>
+      calculateDeliveryFee({
+        region,
+        subtotal,
+        districtOrEmirate: area,
+      }),
+    [region, subtotal, area],
+  );
+
+  const total = subtotal + deliveryFee;
+  const currency = region === 'UAE' ? 'AED' : 'LKR';
+
+  const findOrderById = useCallback(async (orderId: string): Promise<Order | null> => {
+    const cleanId = orderId.trim().toUpperCase();
+    if (isFirebaseConfigured && db) {
+      const snap = await getDoc(doc(db, 'orders', cleanId));
+      if (snap.exists()) {
+        const data = snap.data() as Omit<Order, 'id'> & { orderRef?: string };
+        return { ...data, id: data.orderRef ?? snap.id } as Order;
+      }
+    }
+    const localRows = JSON.parse(localStorage.getItem('riox_orders_local') ?? '[]') as Order[];
+    return localRows.find((o) => o.id.trim().toUpperCase() === cleanId) ?? null;
+  }, []);
+
+  const redirectRetryOrderToWhatsApp = useCallback(
+    async (orderId: string, fallbackOrder: Order | null) => {
+      const cleanId = orderId.trim().toUpperCase();
+      setPlacing(true);
+      setError('');
+      try {
+        const existing = (await findOrderById(cleanId).catch(() => null)) ?? fallbackOrder;
+        const draft = readPendingGatewayDraft(cleanId);
+        const resolvedOrder: Order = existing
+          ? {
+              ...existing,
+              id: cleanId,
+              customerName: existing.customerName || draft?.name || name.trim(),
+              phone: existing.phone || draft?.phone || phone.trim(),
+              emirateOrDistrict: existing.emirateOrDistrict || draft?.area || area,
+              addressLine: existing.addressLine || draft?.address || address.trim(),
+              paymentMethod: 'Cash on Delivery',
+              paymentStatus: 'Unpaid',
+            }
+          : {
+              id: cleanId,
+              region,
+              status: 'Pending',
+              customerName: draft?.name || name.trim(),
+              phone: draft?.phone || phone.trim(),
+              addressLine: draft?.address || address.trim(),
+              emirateOrDistrict: draft?.area || area,
+              items: cart.map((i) => ({
+                perfumeId: i.perfumeId,
+                name: i.name,
+                size: i.size,
+                qty: i.qty,
+                unitPrice: i.unitPrice,
+                ...((i as typeof i & { sku?: string }).sku ? { sku: (i as typeof i & { sku?: string }).sku } : {}),
+              })),
+              subtotal,
+              deliveryFee,
+              total,
+              currency,
+              paymentMethod: 'Cash on Delivery',
+              paymentStatus: 'Unpaid',
+              giftBox,
+              engravingNote: giftBox && engraving.trim() ? engraving.trim() : undefined,
+              createdAt: Date.now(),
+            };
+
+        if (API_BASE) {
+          await fetch(`${API_BASE}/api/confirm-cod-retry`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ orderId: cleanId }),
+          }).catch(() => {});
+        }
+
+        clearPendingGatewayDraft();
+        const waUrl = buildCodWhatsAppUrl(resolvedOrder);
+        window.location.assign(waUrl);
+      } finally {
+        setPlacing(false);
+      }
+    },
+    [address, area, cart, currency, deliveryFee, engraving, findOrderById, giftBox, name, phone, region, subtotal, total],
+  );
+
+  const handlePaymentMethodChange = (next: PaymentKey) => {
+    setPayment(next);
+    setError('');
+    setModalError('');
+    setReturnNotice(null);
+
+    if (next === 'cod' && retryOrderId) {
+      void redirectRetryOrderToWhatsApp(retryOrderId, retryOrderSnapshot);
+    }
+  };
 
   useEffect(() => {
     setError('');
@@ -99,20 +288,6 @@ export default function Checkout() {
     }
   }, [region]);
 
-  const findOrderById = useCallback(async (orderId: string): Promise<Order | null> => {
-    const cleanId = orderId.trim().toUpperCase();
-    if (isFirebaseConfigured && db) {
-      const snap = await getDoc(doc(db, 'orders', cleanId));
-      if (snap.exists()) {
-        const data = snap.data() as Omit<Order, 'id'> & { orderRef?: string };
-        return { ...data, id: data.orderRef ?? snap.id } as Order;
-      }
-    }
-    const localRows = JSON.parse(localStorage.getItem('riox_orders_local') ?? '[]') as Order[];
-    return localRows.find((o) => o.id.trim().toUpperCase() === cleanId) ?? null;
-  }, []);
-
-  // Handle return redirect from Ziina or Tabby checkout
   useEffect(() => {
     const ziinaState = searchParams.get('ziina');
     const tabbyState = searchParams.get('tabby');
@@ -133,10 +308,34 @@ export default function Checkout() {
 
     let active = true;
 
+    const restoreDraftForOrder = async () => {
+      const draft = readPendingGatewayDraft(returnedOrderId);
+      if (draft) {
+        setAccountMode(draft.accountMode);
+        if (draft.name) setName(draft.name);
+        if (draft.email) setEmail(draft.email);
+        if (draft.phone) setPhone(draft.phone);
+        if (draft.area) setArea(draft.area);
+        if (draft.address) setAddress(draft.address);
+      }
+      const existingOrder = await findOrderById(returnedOrderId).catch(() => null);
+      if (!active || !existingOrder) return;
+      setRetryOrderSnapshot(existingOrder);
+      if (existingOrder.customerName) setName(existingOrder.customerName);
+      if ((existingOrder as Order & { email?: string }).email) {
+        setEmail((existingOrder as Order & { email?: string }).email || '');
+      }
+      if (existingOrder.phone) setPhone(existingOrder.phone);
+      if (existingOrder.emirateOrDistrict) setArea(existingOrder.emirateOrDistrict);
+      if (existingOrder.addressLine) setAddress(existingOrder.addressLine);
+    };
+
     const handleGatewayReturn = async () => {
       try {
         if (provider === 'tabby' && (rawState === 'cancel' || rawState === 'failure')) {
           if (!active) return;
+          await restoreDraftForOrder();
+          setRetryOrderId(returnedOrderId);
           setStep(2);
           setPayment('tabby');
           setConfirmed(null);
@@ -148,6 +347,7 @@ export default function Checkout() {
                 : 'Sorry, Tabby is unable to approve this purchase. Please use an alternative payment method for your order.',
           });
           setError('');
+          navigate('/checkout', { replace: true });
 
           fetch(`${API_BASE}/api/sync-tabby-status`, {
             method: 'POST',
@@ -165,14 +365,29 @@ export default function Checkout() {
 
         if (provider === 'ziina' && rawState === 'cancel') {
           if (!active) return;
+          await restoreDraftForOrder();
+          setRetryOrderId(returnedOrderId);
           setStep(2);
           setPayment('ziina');
           setConfirmed(null);
           setReturnNotice({
             tone: 'error',
-            text: 'Ziina payment was cancelled. Your bag is kept — please retry or choose another payment method.',
+            text: 'Payment was cancelled. Your details & Order ID are kept — retry with Tabby, Ziina, or Cash on Delivery.',
           });
           setError('');
+          navigate('/checkout', { replace: true });
+
+          fetch(`${API_BASE}/api/sync-ziina-status`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              orderId: returnedOrderId,
+              paymentIntentId: returnedPaymentId || undefined,
+              returnState: 'cancel',
+            }),
+          }).catch((syncErr) => {
+            console.warn('Ziina status sync skipped/failed:', syncErr);
+          });
           return;
         }
 
@@ -203,12 +418,17 @@ export default function Checkout() {
           String((order as (Order & { tabbyStatus?: string }) | null)?.tabbyStatus || '').toUpperCase() === 'CLOSED';
 
         if (rawState === 'success' && order && (!captureFailed || isAlreadyPaid)) {
+          clearPendingGatewayDraft();
+          setRetryOrderId(null);
+          setRetryOrderSnapshot(null);
           setReturnNotice(null);
           setConfirmed({ ...order, paymentStatus: 'Paid' });
           setStep(3);
           setError('');
           clearCart();
         } else {
+          await restoreDraftForOrder();
+          setRetryOrderId(returnedOrderId);
           setStep(2);
           setError(
             captureErrMsg
@@ -219,6 +439,8 @@ export default function Checkout() {
       } catch (e) {
         console.error(`Failed to handle ${provider} return:`, e);
         if (active) {
+          await restoreDraftForOrder();
+          setRetryOrderId(returnedOrderId);
           setStep(2);
           setError('Could not verify your payment status. Please refresh or contact support.');
         }
@@ -229,22 +451,8 @@ export default function Checkout() {
     return () => {
       active = false;
     };
-  }, [searchParams, findOrderById, clearCart]);
+  }, [searchParams, findOrderById, clearCart, navigate]);
 
-  const deliveryFee = useMemo(
-    () =>
-      calculateDeliveryFee({
-        region,
-        subtotal,
-        districtOrEmirate: area,
-      }),
-    [region, subtotal, area],
-  );
-
-  const total = subtotal + deliveryFee;
-  const currency = region === 'UAE' ? 'AED' : 'LKR';
-
-  /* ─── Strict field validation ─── */
   type FieldKey = 'name' | 'email' | 'phone' | 'area' | 'address';
   const [touched, setTouched] = useState<Record<FieldKey, boolean>>({
     name: false, email: false, phone: false, area: false, address: false,
@@ -399,6 +607,9 @@ export default function Checkout() {
     try {
       await createOrder(order, resolvedEmail);
       if (clearBagAfter) {
+        clearPendingGatewayDraft();
+        setRetryOrderId(null);
+        setRetryOrderSnapshot(null);
         setConfirmed(order);
         clearCart();
         setStep(3);
@@ -419,9 +630,26 @@ export default function Checkout() {
     setError('');
     setModalError('');
     try {
+      const isExistingRetryOrder =
+        Boolean(retryOrderId) &&
+        pendingOrder.id.trim().toUpperCase() === retryOrderId?.trim().toUpperCase();
+
+      savePendingGatewayDraft({
+        orderId: pendingOrder.id.trim().toUpperCase(),
+        accountMode,
+        name: pendingOrder.customerName,
+        email: normalizeEmail(email || auth?.currentUser?.email || ''),
+        phone: pendingOrder.phone,
+        area: pendingOrder.emirateOrDistrict,
+        address: pendingOrder.addressLine,
+        createdAt: Date.now(),
+      });
+
       if (gatewayModal === 'ziina') {
-        const saved = await finalizeOrder(pendingOrder, false);
-        if (!saved) return;
+        if (!isExistingRetryOrder) {
+          const saved = await finalizeOrder(pendingOrder, false);
+          if (!saved) return;
+        }
 
         const url = await startZiina(pendingOrder);
         if (!url) {
@@ -438,8 +666,10 @@ export default function Checkout() {
         return;
       }
 
-      const saved = await finalizeOrder(pendingOrder, false);
-      if (!saved) return;
+      if (!isExistingRetryOrder) {
+        const saved = await finalizeOrder(pendingOrder, false);
+        if (!saved) return;
+      }
 
       const tabbyUrl = await startTabby(pendingOrder);
       if (!tabbyUrl) {
@@ -468,12 +698,13 @@ export default function Checkout() {
       return;
     }
     if (!deliveryValid) {
+      setStep(1);
       setError('Please correct the highlighted fields before placing your order.');
       return;
     }
     setPlacing(true);
     const suffix = `${Date.now().toString(36).toUpperCase().slice(-4)}${Math.floor(10 + Math.random() * 90)}`;
-    const id = `RIOX-${suffix}`;
+    const id = retryOrderId ?? `RIOX-${suffix}`;
     const items: OrderItem[] = cart.map((i) => ({
       perfumeId: i.perfumeId,
       name: i.name,
@@ -511,8 +742,23 @@ export default function Checkout() {
 
     try {
       if (activePayment === 'ziina' || activePayment === 'tabby') {
+        savePendingGatewayDraft({
+          orderId: id.trim().toUpperCase(),
+          accountMode,
+          name: order.customerName,
+          email: normalizeEmail(email || auth?.currentUser?.email || ''),
+          phone: order.phone,
+          area: order.emirateOrDistrict,
+          address: order.addressLine,
+          createdAt: Date.now(),
+        });
         setPendingOrder(order);
         setGatewayModal(activePayment);
+        return;
+      }
+
+      if (retryOrderId) {
+        await redirectRetryOrderToWhatsApp(retryOrderId, order);
         return;
       }
 
@@ -531,20 +777,7 @@ export default function Checkout() {
 
   if (confirmed) {
     const isCod = confirmed.paymentMethod === 'Cash on Delivery';
-    const waNumber = confirmed.region === 'UAE' ? UAE_COD_WHATSAPP : getWhatsAppNumberForRegion(confirmed.region);
-    const waText = encodeURIComponent(
-      `Hello RIOX Parfumerie, I would like to confirm my Cash on Delivery order:\n\n` +
-      `Order ID: ${confirmed.id}\nName: ${confirmed.customerName}\nPhone: ${confirmed.phone}\n` +
-      `Delivery: ${confirmed.emirateOrDistrict}, ${confirmed.addressLine}\n\n` +
-      confirmed.items
-        .map((i) => `• ${i.name} (${i.size === 'discovery' ? 'Discovery Set' : i.size}) × ${i.qty} — ${confirmed.currency === 'AED' ? 'AED ' : 'Rs. '}${(i.unitPrice * i.qty).toLocaleString()}`)
-        .join('\n') +
-      `\n\nSubtotal: ${confirmed.currency === 'AED' ? 'AED ' : 'Rs. '}${confirmed.subtotal.toLocaleString()}` +
-      `\nDelivery: ${confirmed.deliveryFee === 0 ? 'FREE' : confirmed.currency === 'AED' ? 'AED ' + confirmed.deliveryFee : 'Rs. ' + confirmed.deliveryFee}` +
-      `\nTotal: ${confirmed.currency === 'AED' ? 'AED ' : 'Rs. '}${confirmed.total.toLocaleString()}` +
-      `\nPayment: ${confirmed.paymentMethod}` +
-      (confirmed.giftBox ? `\nGift box: Yes${confirmed.engravingNote ? ` (engraving: "${confirmed.engravingNote}")` : ''}` : ''),
-    );
+    const waUrl = buildCodWhatsAppUrl(confirmed);
 
     return (
       <div className="min-h-screen bg-obsidian pt-28 pb-20 px-4">
@@ -597,13 +830,13 @@ export default function Checkout() {
 
           {isCod && (
             <a
-              href={`https://wa.me/${waNumber}?text=${waText}`}
+              href={waUrl}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center justify-center gap-2 w-full rounded-full bg-gradient-to-r from-gold to-champagne py-4 text-sm font-semibold text-obsidian transition-all hover:shadow-[0_0_35px_rgba(212,175,55,0.4)]"
             >
               {confirmed.region === 'UAE'
-                ? 'Confirm COD Order via Dubai WhatsApp (+971 56 850 3293)'
+                ? 'Confirm COD Order via Dubai WhatsApp'
                 : 'Confirm COD Order via Sri Lanka WhatsApp'}
             </a>
           )}
@@ -656,7 +889,7 @@ export default function Checkout() {
             desc: '',
             badge: 'tabby',
           },
-          { key: 'cod', icon: Banknote, title: 'Cash on Delivery', desc: 'Confirm via WhatsApp (+971 56 850 3293) & pay courier upon arrival' },
+          { key: 'cod', icon: Banknote, title: 'Cash on Delivery', desc: 'Confirm via WhatsApp & pay courier upon arrival' },
         ]
       : [
           { key: 'cod', icon: Banknote, title: 'Cash on Delivery', desc: 'Pay cash upon delivery across Sri Lanka' },
@@ -701,6 +934,9 @@ export default function Checkout() {
             }`}
           >
             {returnNotice.text}
+            {retryOrderId && (
+              <span className="ml-2 font-semibold text-gold">Order ID: {retryOrderId}</span>
+            )}
           </div>
         )}
 
@@ -839,7 +1075,7 @@ export default function Checkout() {
                   <div key={key} className="min-w-0">
                     <button
                       type="button"
-                      onClick={() => setPayment(key)}
+                      onClick={() => handlePaymentMethodChange(key)}
                       className={`w-full flex items-center gap-4 rounded-xl border px-4 py-3.5 text-left transition-all ${
                         payment === key ? 'border-gold bg-gold/10' : 'border-[#D4AF37]/15 hover:border-[#D4AF37]/40'
                       }`}
@@ -862,7 +1098,7 @@ export default function Checkout() {
                     )}
                     {key === 'cod' && region === 'UAE' && payment === 'cod' && (
                       <div className="mt-2 rounded-lg border border-[#D4AF37]/20 bg-obsidian/50 p-3 text-xs text-ivory/75 flex flex-wrap items-center justify-between gap-2">
-                        <span>Dubai COD WhatsApp: <strong className="text-champagne">+971 56 850 3293</strong></span>
+                        <span>Dubai COD WhatsApp support available</span>
                         <a
                           href={`https://wa.me/${UAE_COD_WHATSAPP}?text=${encodeURIComponent(
                             'Hello RIOX Parfumerie, I would like to confirm my UAE Cash on Delivery order.',
@@ -942,7 +1178,9 @@ export default function Checkout() {
                 className="btn-gold-sweep w-full flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#F5D061] via-gold to-[#B8860B] py-3.5 text-sm font-semibold text-obsidian transition-all hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
               >
                 {placing && <Loader2 size={16} className="animate-spin" />}
-                Place Order — {format(total, total)}
+                {retryOrderId && payment === 'cod'
+                  ? `Confirm COD via WhatsApp (${retryOrderId})`
+                  : `Place Order — ${format(total, total)}`}
               </button>
             )}
             <p className="text-center text-[10px] text-ivory/40">

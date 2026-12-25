@@ -7,8 +7,10 @@ import {
   signOut,
   type User,
 } from 'firebase/auth';
-import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from '@/firebase';
+import { getUserOrders, getUserProfile, upsertUserProfile } from '@/services/dataService';
+import type { Order, UserProfile } from '@/types';
 import { Link } from 'react-router-dom';
 import {
   Crown,
@@ -21,12 +23,10 @@ import {
   Lock,
   Mail,
   Search,
+  User as UserIcon,
+  Phone,
+  MapPin,
 } from 'lucide-react';
-
-const ADMIN_EMAILS = [
-  'himashikashmira2003@gmail.com',
-  'pasindusandakalum2003@gmail.com',
-];
 
 interface TrackedOrder {
   id: string;
@@ -50,16 +50,25 @@ function formatOrderPrice(order: TrackedOrder) {
 
 export default function Account() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isRegister, setIsRegister] = useState(false);
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
-  const [orders, setOrders] = useState<TrackedOrder[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
 
-  // Single-order lookup state by exact Order ID (e.g., RIOX-4821)
+  // Profile edit state
+  const [editName, setEditName] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editAddress, setEditAddress] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  // Single-order lookup state by exact Order ID
   const [trackInput, setTrackInput] = useState('');
   const [trackLoading, setTrackLoading] = useState(false);
   const [trackError, setTrackError] = useState('');
@@ -72,19 +81,26 @@ export default function Account() {
     }
     return onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
-      const userEmail = currentUser?.email?.toLowerCase();
-      if (userEmail && db && ADMIN_EMAILS.includes(userEmail)) {
+      if (currentUser) {
         setOrdersLoading(true);
         try {
-          const q = query(collection(db, 'orders'), where('email', '==', userEmail));
-          const snap = await getDocs(q);
-          setOrders(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<TrackedOrder, 'id'>) })));
+          const userEmail = currentUser.email?.toLowerCase() ?? '';
+          const [prof, userOrders] = await Promise.all([
+            getUserProfile(currentUser.uid).catch(() => null),
+            getUserOrders(currentUser.uid, userEmail).catch(() => []),
+          ]);
+          setProfile(prof);
+          setEditName(prof?.name ?? '');
+          setEditPhone(prof?.phone ?? '');
+          setEditAddress(prof?.defaultAddressLine ?? '');
+          setOrders(userOrders);
         } catch {
           setOrders([]);
         } finally {
           setOrdersLoading(false);
         }
       } else {
+        setProfile(null);
         setOrders([]);
       }
     });
@@ -108,7 +124,6 @@ export default function Account() {
 
     setTrackLoading(true);
     try {
-      // Single-document read (`get`) matching `allow get: if true;` in Firestore rules
       const snap = await getDoc(doc(db, 'orders', normalizedId));
       if (!snap.exists()) {
         setTrackError(`No order found with ID "${normalizedId}". Check your reference and try again.`);
@@ -156,16 +171,49 @@ export default function Account() {
     try {
       if (isRegister) {
         const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
+        await upsertUserProfile(
+          cred.user.uid,
+          {
+            email: cleanEmail,
+            name: fullName.trim() || undefined,
+            phone: phone.trim() || undefined,
+          },
+          { isNewAccount: true },
+        );
         await sendEmailVerification(cred.user);
-        setInfo('Account created! A verification link has been sent to your email.');
+        setInfo('Account created! Profile saved & verification link sent to your email.');
       } else {
-        await signInWithEmailAndPassword(auth, cleanEmail, password);
+        const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
+        await upsertUserProfile(cred.user.uid, { email: cleanEmail });
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Authentication failed';
       setError(msg.replace('Firebase: ', ''));
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setSavingProfile(true);
+    setError('');
+    setInfo('');
+    try {
+      const updates = {
+        email: user.email?.toLowerCase() ?? '',
+        name: editName.trim() || undefined,
+        phone: editPhone.trim() || undefined,
+        defaultAddressLine: editAddress.trim() || undefined,
+      };
+      await upsertUserProfile(user.uid, updates);
+      setProfile((prev) => ({ ...(prev ?? { uid: user.uid, email: updates.email }), ...updates }));
+      setInfo('Profile details saved to users collection.');
+    } catch {
+      setError('Could not save profile details.');
+    } finally {
+      setSavingProfile(false);
     }
   };
 
@@ -274,7 +322,6 @@ export default function Account() {
     );
   }
 
-  // ─── LUXURY LOGIN / REGISTER + ORDER TRACKER VIEW ──────────────────────────
   if (!user) {
     return (
       <div className="flex-1 px-4 pt-28 pb-16 relative overflow-hidden">
@@ -292,7 +339,7 @@ export default function Account() {
               </h1>
               <p className="text-xs text-[#F8F6F0]/60">
                 {isRegister
-                  ? 'Register with a verified email to access private member features'
+                  ? 'Register with a verified email to save your profile and orders'
                   : 'Sign in to your RioX account'}
               </p>
             </div>
@@ -309,6 +356,31 @@ export default function Account() {
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
+              {isRegister && (
+                <>
+                  <div className="relative">
+                    <UserIcon size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#F5D061]/70" />
+                    <input
+                      type="text"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Full name"
+                      className="w-full rounded-xl bg-black/60 border border-[#D4AF37]/30 pl-10 pr-4 py-3 text-sm text-white placeholder:text-ivory/35 focus:border-[#F5D061] focus:outline-none"
+                    />
+                  </div>
+                  <div className="relative">
+                    <Phone size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#F5D061]/70" />
+                    <input
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="Mobile number (e.g. 05X XXX XXXX or 07X XXX XXXX)"
+                      className="w-full rounded-xl bg-black/60 border border-[#D4AF37]/30 pl-10 pr-4 py-3 text-sm text-white placeholder:text-ivory/35 focus:border-[#F5D061] focus:outline-none"
+                    />
+                  </div>
+                </>
+              )}
+
               <div className="relative">
                 <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#F5D061]/70" />
                 <input
@@ -364,7 +436,6 @@ export default function Account() {
     );
   }
 
-  // ─── LUXURY LOGGED-IN VIP DASHBOARD VIEW ────────────────────────────────────
   return (
     <div className="flex-1 pt-28 pb-20 px-4 sm:px-6 relative overflow-hidden">
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_rgba(212,175,55,0.15),_transparent_55%)] pointer-events-none" />
@@ -392,13 +463,17 @@ export default function Account() {
           </div>
         )}
 
+        {error && (
+          <div className="rounded-xl bg-red-500/10 border border-red-500/40 px-4 py-3 text-xs text-red-300">
+            {error}
+          </div>
+        )}
         {info && (
           <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/40 px-4 py-3 text-xs text-emerald-300">
             {info}
           </div>
         )}
 
-        {/* VIP Gold Membership Card */}
         <div className="rounded-3xl bg-gradient-to-br from-[#17171D] via-[#101014] to-[#0A0A0D] border border-[#F5D061]/35 p-6 sm:p-8 shadow-[0_0_45px_rgba(212,175,55,0.14)] flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="space-y-3">
             <div className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37]/15 border border-[#F5D061]/40 px-3.5 py-1">
@@ -408,15 +483,15 @@ export default function Account() {
               </span>
             </div>
             <h1 className="font-serif text-2xl sm:text-4xl text-white break-all">
-              {user.email}
+              {profile?.name || user.email}
             </h1>
             <div className="flex flex-wrap items-center gap-4 text-xs text-ivory/65">
+              <span>{user.email}</span>
+              <span>•</span>
               <span className="inline-flex items-center gap-1.5 text-emerald-400">
                 <ShieldCheck size={14} />
                 {user.emailVerified ? 'Verified Client' : 'Unverified Email'}
               </span>
-              <span>•</span>
-              <span>Dubai & Colombo Atelier Access</span>
             </div>
           </div>
 
@@ -428,10 +503,55 @@ export default function Account() {
           </button>
         </div>
 
-        {/* Order Tracker Card */}
+        {/* Saved Profile Details (`users/{uid}`) */}
+        <form
+          onSubmit={handleSaveProfile}
+          className="rounded-3xl bg-[#111115]/90 border border-[#D4AF37]/20 p-6 sm:p-8 space-y-4"
+        >
+          <h2 className="font-serif text-2xl text-white">Saved Member Details</h2>
+          <div className="grid sm:grid-cols-3 gap-4">
+            <div className="relative">
+              <UserIcon size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#F5D061]/70" />
+              <input
+                type="text"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                placeholder="Full name"
+                className="w-full rounded-xl bg-black/60 border border-[#D4AF37]/30 pl-10 pr-4 py-2.5 text-sm text-white"
+              />
+            </div>
+            <div className="relative">
+              <Phone size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#F5D061]/70" />
+              <input
+                type="tel"
+                value={editPhone}
+                onChange={(e) => setEditPhone(e.target.value)}
+                placeholder="Mobile number"
+                className="w-full rounded-xl bg-black/60 border border-[#D4AF37]/30 pl-10 pr-4 py-2.5 text-sm text-white"
+              />
+            </div>
+            <div className="relative">
+              <MapPin size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#F5D061]/70" />
+              <input
+                type="text"
+                value={editAddress}
+                onChange={(e) => setEditAddress(e.target.value)}
+                placeholder="Default delivery address"
+                className="w-full rounded-xl bg-black/60 border border-[#D4AF37]/30 pl-10 pr-4 py-2.5 text-sm text-white"
+              />
+            </div>
+          </div>
+          <button
+            type="submit"
+            disabled={savingProfile}
+            className="rounded-full bg-[#D4AF37]/20 border border-[#F5D061]/40 px-6 py-2 text-xs font-semibold uppercase tracking-wider text-[#F5D061] hover:bg-[#D4AF37]/30 transition-colors disabled:opacity-50"
+          >
+            {savingProfile ? 'Saving...' : 'Save Profile'}
+          </button>
+        </form>
+
         {renderOrderTrackerCard()}
 
-        {/* Order History Section */}
         <div className="rounded-3xl bg-[#111115]/90 border border-[#D4AF37]/20 p-6 sm:p-8 space-y-6">
           <div className="flex items-center justify-between border-b border-[#D4AF37]/15 pb-4">
             <div className="flex items-center gap-2.5">
@@ -455,7 +575,7 @@ export default function Account() {
               <div className="space-y-1">
                 <p className="font-serif text-xl text-white">Your Private Wardrobe Awaits</p>
                 <p className="text-xs text-ivory/55 max-w-sm mx-auto">
-                  Use the Order Tracker above with your RIOX Order ID, or explore our signature extraits crafted in Dubai and Colombo.
+                  Orders placed while signed in will appear here automatically.
                 </p>
               </div>
               <Link
@@ -473,9 +593,7 @@ export default function Account() {
                   className="rounded-2xl bg-black/50 border border-[#D4AF37]/20 p-4 flex flex-wrap items-center justify-between gap-4"
                 >
                   <div>
-                    <p className="font-serif text-lg text-[#F5D061]">
-                      {ord.orderNumber || ord.id}
-                    </p>
+                    <p className="font-serif text-lg text-[#F5D061]">{ord.id}</p>
                     <p className="text-xs text-ivory/70">
                       {ord.items?.map((i) => `${i.name} (${i.size}) ×${i.qty}`).join(', ')}
                     </p>

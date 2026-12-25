@@ -41,8 +41,24 @@ export interface OrderItem {
   unitPrice: number;
 }
 
+export interface UserProfile {
+  uid: string;
+  email: string;
+  name?: string;
+  phone?: string;
+  defaultRegion?: Region;
+  defaultEmirateOrDistrict?: string;
+  defaultAddressLine?: string;
+  lastOrderId?: string;
+  lastPaidOrderId?: string;
+  ordersCount?: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export interface Order {
   id: string; // RIOX-XXXX
+  userId?: string;
   region: Region;
   status: OrderStatus;
   customerName: string;
