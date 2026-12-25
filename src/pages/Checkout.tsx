@@ -962,6 +962,8 @@ export default function Checkout() {
           { key: 'cod', icon: Banknote, title: 'Cash on Delivery', desc: 'Pay cash upon delivery across Sri Lanka' },
         ];
 
+  const isSignedIn = Boolean(signedInUser || auth?.currentUser);
+
   return (
     <div className="min-h-screen bg-obsidian pt-28 pb-20 px-4">
       <div className="max-w-5xl mx-auto">
@@ -1011,7 +1013,7 @@ export default function Checkout() {
           <div className="min-w-0 space-y-8">
             {step === 1 && (
               <>
-                {signedInUser === undefined ? null : !signedInUser ? (
+                {signedInUser === undefined && !auth?.currentUser ? null : !isSignedIn ? (
                   <section className="rounded-2xl bg-velvet border border-[#D4AF37]/15 p-6 space-y-4">
                     <div className="flex gap-3">
                       <button
