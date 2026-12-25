@@ -78,10 +78,7 @@ test.describe('RIOX Parfumerie Smoke & Checkout QA', () => {
       throw new Error(`Login failed on /account: ${errText}`);
     }
 
-    await page.evaluate(() => {
-      window.history.pushState({}, '', '/riox-parfumerie/checkout');
-      window.dispatchEvent(new PopStateEvent('popstate'));
-    });
+    await page.goto(`${APP_URL}checkout`, { waitUntil: 'domcontentloaded' });
 
     await expect(page.getByText('Where should we deliver?')).toBeVisible({ timeout: 15000 });
     await expect(page.getByText('Guest Checkout')).toBeHidden({ timeout: 15000 });
