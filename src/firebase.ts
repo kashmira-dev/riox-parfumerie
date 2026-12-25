@@ -1,17 +1,23 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app';
-import { getAuth, type Auth } from 'firebase/auth';
+import {
+  getAuth,
+  initializeAuth,
+  indexedDBLocalPersistence,
+  browserLocalPersistence,
+  type Auth,
+} from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 import { getStorage, type FirebaseStorage } from 'firebase/storage';
 
 // ─── Paste your Firebase keys here (or set VITE_FIREBASE_* in .env) ─────────
 const firebaseConfig = {
-  apiKey: "AIzaSyCxASJ6YqMbzfGIdmrBj5b5UfN5kBLMQ78",
-  authDomain: "riox-parfumerie.firebaseapp.com",
-  projectId: "riox-parfumerie",
-  storageBucket: "riox-parfumerie.firebasestorage.app",
-  messagingSenderId: "272802714696",
-  appId: "1:272802714696:web:964f64a30c7dd70315747d",
-  measurementId: "G-Z42511SGKQ"
+  apiKey: 'AIzaSyCxASJ6YqMbzfGIdmrBj5b5UfN5kBLMQ78',
+  authDomain: 'riox-parfumerie.firebaseapp.com',
+  projectId: 'riox-parfumerie',
+  storageBucket: 'riox-parfumerie.firebasestorage.app',
+  messagingSenderId: '272802714696',
+  appId: '1:272802714696:web:964f64a30c7dd70315747d',
+  measurementId: 'G-Z42511SGKQ',
 };
 
 export const isFirebaseConfigured =
@@ -26,7 +32,13 @@ let storageInstance: FirebaseStorage | null = null;
 if (isFirebaseConfigured) {
   try {
     app = initializeApp(firebaseConfig);
-    authInstance = getAuth(app);
+    try {
+      authInstance = initializeAuth(app, {
+        persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+      });
+    } catch {
+      authInstance = getAuth(app);
+    }
     dbInstance = getFirestore(app);
     storageInstance = getStorage(app);
   } catch (e) {

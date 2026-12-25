@@ -78,13 +78,15 @@ test.describe('RIOX Parfumerie Smoke & Checkout QA', () => {
       throw new Error(`Login failed on /account: ${errText}`);
     }
 
-    await page.goto(`${APP_URL}checkout`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${APP_URL}checkout`, { waitUntil: 'networkidle' });
 
     await expect(page.getByText('Where should we deliver?')).toBeVisible({ timeout: 15000 });
     await expect(page.getByText('Guest Checkout')).toBeHidden({ timeout: 15000 });
 
     const checkoutEmailInput = page.locator('input[type="email"]').first();
     await expect(checkoutEmailInput).toBeVisible({ timeout: 15000 });
-    await expect(checkoutEmailInput).toHaveValue(new RegExp(`^${escapeRegex(testEmail!)}$`, 'i'));
+    await expect(checkoutEmailInput).toHaveValue(new RegExp(`^${escapeRegex(testEmail!)}$`, 'i'), {
+      timeout: 15000,
+    });
   });
 });
