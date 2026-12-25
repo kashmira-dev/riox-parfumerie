@@ -8,7 +8,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { auth, db } from '@/firebase';
+import { auth, authPersistenceReady, db } from '@/firebase';
 import { getUserOrders, getUserProfile, upsertUserProfile } from '@/services/dataService';
 import type { Order, UserProfile } from '@/types';
 import { Link } from 'react-router-dom';
@@ -169,6 +169,7 @@ export default function Account() {
 
     setLoading(true);
     try {
+      await authPersistenceReady;
       if (isRegister) {
         const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
         await upsertUserProfile(
