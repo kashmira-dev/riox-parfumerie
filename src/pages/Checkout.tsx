@@ -229,30 +229,36 @@ export default function Checkout() {
       }
     });
 
-    void auth.authStateReady().then(async () => {
-      if (cancelled) return;
-      const currentUser = auth.currentUser;
-      setSignedInUser(currentUser);
+    if (!auth) {
+      setSignedInUser(null);
       setAuthReady(true);
-      if (currentUser) {
-        setAccountMode('auth');
-        if (currentUser.email) {
-          setEmail((prev) => prev.trim() || normalizeEmail(currentUser.email!));
-        }
-        if (prefilledUidRef.current !== currentUser.uid) {
-          prefilledUidRef.current = currentUser.uid;
-          try {
-            const profile = await getUserProfile(currentUser.uid);
-            if (!cancelled) applyProfileToForm(currentUser, profile);
-          } catch {
-            // Keep auth fallback fields if profile fetch fails
+      setAccountMode('guest');
+    } else {
+      const firebaseAuth = auth;
+      void firebaseAuth.authStateReady().then(async () => {
+        if (cancelled) return;
+        const currentUser = firebaseAuth.currentUser;
+        setSignedInUser(currentUser);
+        setAuthReady(true);
+        if (currentUser) {
+          setAccountMode('auth');
+          if (currentUser.email) {
+            setEmail((prev) => prev.trim() || normalizeEmail(currentUser.email!));
           }
+          if (prefilledUidRef.current !== currentUser.uid) {
+            prefilledUidRef.current = currentUser.uid;
+            try {
+              const profile = await getUserProfile(currentUser.uid);
+              if (!cancelled) applyProfileToForm(currentUser, profile);
+            } catch {
+              // Keep auth fallback fields if profile fetch fails
+            }
+          }
+        } else {
+          setAccountMode('guest');
         }
-      } else {
-        setAccountMode('guest');
-      }
-    });
-
+      });
+    }
     return () => {
       cancelled = true;
       unsubscribe();
