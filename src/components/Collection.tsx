@@ -118,7 +118,7 @@ export default function Collection() {
               className={`border px-6 py-2.5 text-[11px] uppercase tracking-[0.18em] transition-colors duration-200 ${
                 category === cat
                   ? 'border-[#0A0A0A] bg-[#0A0A0A] text-[#F3EFE7]'
-                  : 'border-[#0A0A0A]/20 text-[#0A0A0A]/75 hover:border-[#0A0A0A] hover:text-[#0A0A0A]'
+                  : 'border-[#0A0A0A]/25 text-[#1A1A1A]/85 hover:border-[#0A0A0A] hover:text-[#0A0A0A]'
               }`}
             >
               {cat}
@@ -132,7 +132,7 @@ export default function Collection() {
           </div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-16 space-y-4">
-            <p className="text-[#0A0A0A]/55">No fragrances found in {category}.</p>
+            <p className="text-[#2B2B2B]/75">No fragrances found in {category}.</p>
             {perfumes.length === 0 && (
               <button
                 type="button"
@@ -155,7 +155,7 @@ export default function Collection() {
 
               return (
                 <Reveal key={p.id} delay={(i % 4) * 60}>
-                  <div className="group bg-white border border-[#0A0A0A]/10 overflow-hidden transition-all duration-300 hover:border-[#C5A46D]/60 flex flex-col h-full">
+                  <div className="group bg-white border border-[#0A0A0A]/12 overflow-hidden transition-all duration-300 hover:border-[#C5A46D]/70 flex flex-col h-full">
                     <div
                       onClick={() => setSelected(p)}
                       className="relative aspect-[4/5] overflow-hidden cursor-pointer bg-[#FAF8F5]"
@@ -164,6 +164,7 @@ export default function Collection() {
                         src={p.image}
                         alt={p.name}
                         loading="lazy"
+                        decoding="async"
                         className={`h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 ${
                           soldOut ? 'opacity-65 grayscale-[30%]' : ''
                         }`}
@@ -180,10 +181,10 @@ export default function Collection() {
                     </div>
 
                     <div className="p-4 flex flex-col flex-1">
-                      <h3 className="font-serif text-lg sm:text-xl leading-snug truncate text-[#0A0A0A]">
+                      <h3 className="font-serif text-lg sm:text-xl leading-snug truncate text-[#1A1A1A]">
                         {p.name}
                       </h3>
-                      <p className="mt-0.5 text-[11px] text-[#0A0A0A]/55 line-clamp-1">{p.subtitle}</p>
+                      <p className="mt-0.5 text-[11px] text-[#2B2B2B]/75 line-clamp-1">{p.subtitle}</p>
 
                       <div className="mt-2.5 flex items-center justify-between gap-2">
                         <div className="flex items-center gap-0.5" aria-label={`${rating} out of 5 stars`}>
@@ -191,12 +192,12 @@ export default function Collection() {
                             <Star
                               key={s}
                               size={11}
-                              className={s < rating ? 'fill-[#B8860B] text-[#B8860B]' : 'text-[#0A0A0A]/15'}
+                              className={s < rating ? 'fill-[#B8860B] text-[#B8860B]' : 'text-[#0A0A0A]/20'}
                             />
                           ))}
-                          <span className="ml-1 text-[10px] text-[#0A0A0A]/45">{rating}.0</span>
+                          <span className="ml-1 text-[10px] text-[#2B2B2B]/65">{rating}.0</span>
                         </div>
-                        <span className="text-[10px] uppercase tracking-wider text-[#0A0A0A]/50">
+                        <span className="text-[10px] uppercase tracking-wider text-[#2B2B2B]/70">
                           {soldOut
                             ? 'Sold Out'
                             : typeof p.stockQty === 'number'
@@ -205,22 +206,22 @@ export default function Collection() {
                         </span>
                       </div>
 
-                      <div className="mt-3 pt-3 border-t border-[#0A0A0A]/8 flex items-baseline justify-between">
-                        <span className="font-serif text-lg font-medium text-[#0A0A0A]">
+                      <div className="mt-auto pt-3 border-t border-[#0A0A0A]/10 flex items-baseline justify-between">
+                        <span className="font-serif text-lg font-medium text-[#1A1A1A]">
                           {price !== undefined ? format(price, price) : '—'}
                         </span>
                         {currency === 'AED' && price !== undefined && price >= 100 && !soldOut && (
-                          <span className="text-[10px] text-[#0A0A0A]/50">
+                          <span className="text-[10px] text-[#2B2B2B]/75">
                             4× AED {Math.ceil(price / 4)} Tabby
                           </span>
                         )}
                       </div>
 
-                      <div className="mt-3 grid grid-cols-5 gap-1.5">
+                      <div className="mt-3 grid grid-cols-5 gap-1.5 items-stretch">
                         <button
                           type="button"
                           onClick={() => setSelected(p)}
-                          className="col-span-3 border border-[#0A0A0A]/25 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#0A0A0A] transition-colors hover:border-[#0A0A0A] flex items-center justify-center gap-1"
+                          className="col-span-3 h-9 border border-[#0A0A0A]/30 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#1A1A1A] transition-colors hover:border-[#0A0A0A] flex items-center justify-center gap-1"
                         >
                           Details <ArrowRight size={11} />
                         </button>
@@ -228,7 +229,7 @@ export default function Collection() {
                           type="button"
                           disabled={soldOut || price === undefined}
                           onClick={() => handleQuickAdd(p, primarySize)}
-                          className="col-span-2 bg-[#0A0A0A] py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F3EFE7] transition-colors hover:bg-[#222222] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1"
+                          className="col-span-2 h-9 bg-[#0A0A0A] text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F3EFE7] transition-colors hover:bg-[#222222] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1"
                         >
                           <ShoppingBag size={11} /> {soldOut ? 'Sold' : 'Add'}
                         </button>

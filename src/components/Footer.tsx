@@ -53,10 +53,10 @@ export default function Footer({ onLegal }: FooterProps) {
           {/* Brand & Direct Concierge */}
           <div className="lg:col-span-4 space-y-3.5">
             <div className="flex items-baseline gap-2.5">
-              <span className="font-serif text-2xl tracking-[0.26em] text-gold-shimmer">RIOX</span>
-              <span className="text-[9px] uppercase tracking-[0.35em] text-ivory/45">Parfumerie</span>
+              <span className="font-serif text-3xl tracking-[0.26em] text-gold-shimmer">RIOX</span>
+              <span className="text-[10px] uppercase tracking-[0.35em] text-ivory/60">Parfumerie</span>
             </div>
-            <p className="text-xs leading-relaxed text-ivory/60 max-w-sm">
+            <p className="text-xs leading-relaxed text-ivory/65 max-w-sm">
               Haute parfumerie from Dubai and Colombo. Micro-batch extracts, blended slowly, sealed by hand.
             </p>
             <div className="flex flex-wrap items-center gap-2.5 pt-1 text-[11px]">
@@ -153,7 +153,7 @@ export default function Footer({ onLegal }: FooterProps) {
           {/* Inline Newsletter */}
           <div className="lg:col-span-4 space-y-3">
             <p className="text-[10px] uppercase tracking-[0.28em] text-[#F5D061]">Atelier Dispatch</p>
-            <p className="text-xs leading-relaxed text-ivory/60">
+            <p className="text-xs leading-relaxed text-ivory/65">
               Monthly previews &amp; release notes — never spam.
             </p>
             <form onSubmit={handleSubscribe} className="flex items-stretch pt-1">
@@ -189,16 +189,16 @@ export default function Footer({ onLegal }: FooterProps) {
         </div>
 
         {/* Bottom Legal Bar */}
-        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-ivory/50">
-          <p className="text-center sm:text-left">
+        <div className="pt-7 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-ivory/60">
+          <p className="text-center sm:text-left leading-relaxed">
             &copy; 2026 RIOX FZE LLC &mdash; Trade License: 2621022392888 &middot; BC-889600, Amber Gem Tower, Ajman, UAE
           </p>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-4">
             <a href="mailto:rioxluxury@gmail.com" className="text-[#F5D061] hover:underline">
               rioxluxury@gmail.com
             </a>
-            <span>&middot;</span>
-            <span>+971 56 835 2361</span>
+            <span className="text-ivory/35">&middot;</span>
+            <span className="text-ivory/80">+971 56 835 2361</span>
           </div>
         </div>
       </div>

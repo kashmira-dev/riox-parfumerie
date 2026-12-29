@@ -97,11 +97,11 @@ export function SignatureCarousel({ excludeIds = [] }: SignatureCarouselProps) {
         <Reveal className="flex items-end justify-between gap-6 mb-10">
           <div>
             <div className="h-px w-16 mb-3.5 bg-[#C59B27]" />
-            <p className="text-[10px] uppercase tracking-[0.38em] text-[#9A7215] font-semibold">
+            <p className="text-[10px] uppercase tracking-[0.38em] text-[#8B650E] font-semibold">
               Featured Perfume Products
             </p>
-            <h2 className="mt-2 font-serif text-4xl sm:text-5xl text-stone-900 leading-tight">
-              Signature <span className="italic text-[#9A7215]">Collection</span>
+            <h2 className="mt-2 font-serif text-4xl sm:text-5xl text-[#1A1A1A] leading-tight">
+              Signature <span className="italic text-[#8B650E]">Collection</span>
             </h2>
           </div>
 
@@ -110,7 +110,7 @@ export function SignatureCarousel({ excludeIds = [] }: SignatureCarouselProps) {
               type="button"
               onClick={() => scrollBy(-1)}
               aria-label="Previous fragrances"
-              className="h-11 w-11 border border-stone-300 bg-white text-stone-900 hover:border-[#C59B27] hover:bg-[#C59B27] hover:text-white hover:shadow-[0_6px_18px_rgba(197,155,39,0.28)] transition-all duration-200 flex items-center justify-center"
+              className="h-11 w-11 border border-stone-300 bg-white text-[#1A1A1A] hover:border-[#C59B27] hover:bg-[#C59B27] hover:text-white hover:shadow-[0_6px_18px_rgba(197,155,39,0.28)] transition-all duration-200 flex items-center justify-center"
             >
               <ChevronLeft size={17} />
             </button>
@@ -118,7 +118,7 @@ export function SignatureCarousel({ excludeIds = [] }: SignatureCarouselProps) {
               type="button"
               onClick={() => scrollBy(1)}
               aria-label="Next fragrances"
-              className="h-11 w-11 border border-stone-300 bg-white text-stone-900 hover:border-[#C59B27] hover:bg-[#C59B27] hover:text-white hover:shadow-[0_6px_18px_rgba(197,155,39,0.28)] transition-all duration-200 flex items-center justify-center"
+              className="h-11 w-11 border border-stone-300 bg-white text-[#1A1A1A] hover:border-[#C59B27] hover:bg-[#C59B27] hover:text-white hover:shadow-[0_6px_18px_rgba(197,155,39,0.28)] transition-all duration-200 flex items-center justify-center"
             >
               <ChevronRight size={17} />
             </button>
@@ -160,6 +160,7 @@ export function SignatureCarousel({ excludeIds = [] }: SignatureCarouselProps) {
                     src={p.image}
                     alt={p.name}
                     loading="lazy"
+                    decoding="async"
                     className={`h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105 ${
                       soldOut ? 'opacity-60 grayscale-[25%]' : ''
                     }`}
@@ -170,17 +171,17 @@ export function SignatureCarousel({ excludeIds = [] }: SignatureCarouselProps) {
                 <div className="p-4 flex flex-col flex-1 justify-between border-t border-stone-100 group-hover:border-[#D4AF37]/40 bg-white transition-colors duration-300">
                   <div>
                     <div className="flex items-baseline justify-between gap-2">
-                      <h3 className="font-serif text-xl text-stone-900 group-hover:text-[#7E5B0B] transition-colors duration-200 truncate">
+                      <h3 className="font-serif text-xl text-[#1A1A1A] group-hover:text-[#6E4F07] transition-colors duration-200 truncate">
                         {p.name}
                       </h3>
-                      <span className="shrink-0 font-serif text-lg font-medium text-[#9A7215] group-hover:text-[#B8860B] transition-colors duration-200">
+                      <span className="shrink-0 font-serif text-lg font-semibold text-[#2B2B2B] group-hover:text-[#8B650E] transition-colors duration-200">
                         {price !== undefined ? format(price, price) : '—'}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs text-stone-600 line-clamp-2 leading-relaxed">
+                    <p className="mt-1 text-xs text-[#2B2B2B]/80 line-clamp-2 leading-relaxed">
                       {p.subtitle}
                     </p>
-                    <p className="mt-2 text-[10px] uppercase tracking-[0.2em] text-stone-500">
+                    <p className="mt-2 text-[10px] font-medium uppercase tracking-[0.2em] text-[#2B2B2B]/70">
                       {catLabel} · {defaultSize === 'discovery' ? 'Set' : defaultSize} · {region === 'UAE' ? 'AED' : 'LKR'}
                     </p>
                   </div>
@@ -192,7 +193,7 @@ export function SignatureCarousel({ excludeIds = [] }: SignatureCarouselProps) {
                         e.stopPropagation();
                         setSelected(p);
                       }}
-                      className="group/btn relative w-full overflow-hidden rounded-sm border border-stone-300/90 bg-white/75 backdrop-blur-md hover:border-[#C59B27]/80 hover:bg-gradient-to-r hover:from-[#FFFDF7]/95 hover:via-[#FAF1D4]/90 hover:to-[#FFFDF7]/95 text-stone-900 hover:text-[#7E5B0B] shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] hover:shadow-[0_8px_22px_rgba(197,155,39,0.22),inset_0_1px_0_rgba(255,255,255,1)] py-2.5 text-[10px] font-semibold uppercase tracking-[0.22em] transition-all duration-300"
+                      className="group/btn relative w-full overflow-hidden rounded-sm border border-stone-300/90 bg-white/80 backdrop-blur-md hover:border-[#C59B27]/80 hover:bg-gradient-to-r hover:from-[#FFFDF7]/95 hover:via-[#FAF1D4]/90 hover:to-[#FFFDF7]/95 text-[#1A1A1A] hover:text-[#6E4F07] shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] hover:shadow-[0_8px_22px_rgba(197,155,39,0.22),inset_0_1px_0_rgba(255,255,255,1)] py-2.5 text-[10px] font-semibold uppercase tracking-[0.22em] transition-all duration-300"
                     >
                       <span className="pointer-events-none absolute inset-y-0 -left-full w-1/2 -skew-x-25 bg-gradient-to-r from-transparent via-white/85 to-transparent transition-transform duration-700 ease-out group-hover/btn:translate-x-[350%]" />
                       <span className="relative z-10">
@@ -281,6 +282,8 @@ export function PerfumeInMotion() {
         <img
           src={motionBg}
           alt="RIOX Majestic — Olfactory Composition"
+          loading="lazy"
+          decoding="async"
           className="h-full w-full object-cover object-[58%_85%] scale-[1.02] origin-[55%_85%] brightness-110 contrast-110 saturate-115"
         />
         <div
@@ -306,30 +309,18 @@ export function PerfumeInMotion() {
       <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 w-full py-4">
         <div className="max-w-lg lg:max-w-[540px]">
           <Reveal direction="left">
-            <p
-              style={{ fontFamily: "'Montserrat', 'Poppins', sans-serif" }}
-              className="text-[10px] sm:text-[10.5px] uppercase tracking-[0.42em] text-[#E6D0A1] font-medium"
-            >
+            <p className="text-[10px] sm:text-[10.5px] uppercase tracking-[0.42em] text-[#E6D0A1] font-medium">
               Olfactory Pyramid · Interactive Sillage
             </p>
 
-            <h2
-              style={{ fontFamily: "'Cormorant Garamond', 'Playfair Display', serif" }}
-              className="mt-2.5 text-4xl sm:text-5xl lg:text-[54px] font-medium text-[#F9F6F0] leading-[1.03] drop-shadow-[0_4px_20px_rgba(0,0,0,0.95)]"
-            >
+            <h2 className="mt-2.5 font-serif text-4xl sm:text-5xl lg:text-[54px] font-medium text-[#F9F6F0] leading-[1.03] drop-shadow-[0_4px_20px_rgba(0,0,0,0.95)]">
               The Perfume{' '}
-              <span
-                style={{ fontFamily: "'Playfair Display', 'Cormorant Garamond', serif" }}
-                className="italic font-normal text-transparent bg-clip-text bg-gradient-to-r from-[#F7E7CE] via-[#E6D0A1] to-[#C8A252]"
-              >
+              <span className="italic font-normal text-transparent bg-clip-text bg-gradient-to-r from-[#F7E7CE] via-[#E6D0A1] to-[#C8A252]">
                 in Motion
               </span>
             </h2>
 
-            <p
-              style={{ fontFamily: "'Poppins', 'Montserrat', sans-serif" }}
-              className="mt-2.5 text-[#F9F6F0]/85 text-xs sm:text-sm leading-relaxed font-light"
-            >
+            <p className="mt-2.5 text-[#F9F6F0]/85 text-xs sm:text-sm leading-relaxed font-light">
               Trace how RIOX evolves across three sensory acts — from luminous first mist to
               lingering midnight sillage.
             </p>
@@ -362,17 +353,11 @@ export function PerfumeInMotion() {
                 </span>
               </div>
 
-              <h3
-                style={{ fontFamily: "'Cormorant Garamond', 'Playfair Display', serif" }}
-                className="mt-1.5 text-2xl sm:text-[26px] text-[#F9F6F0] leading-tight"
-              >
+              <h3 className="mt-1.5 font-serif text-2xl sm:text-[26px] text-[#F9F6F0] leading-tight">
                 {activeStage.title}
               </h3>
 
-              <p
-                style={{ fontFamily: "'Poppins', 'Montserrat', sans-serif" }}
-                className="mt-1.5 text-xs text-[#F9F6F0]/85 leading-relaxed font-light"
-              >
+              <p className="mt-1.5 text-xs text-[#F9F6F0]/85 leading-relaxed font-light">
                 {activeStage.detail}
               </p>
 
@@ -449,6 +434,7 @@ export function NotesMaterials() {
                   src={IMG(m.img, 600)}
                   alt={m.label}
                   loading="lazy"
+                  decoding="async"
                   className="aspect-[4/5] w-full object-cover opacity-80 transition-all duration-700 group-hover:opacity-100 group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/20 to-transparent" />
@@ -511,19 +497,22 @@ export function RioxSignatureBanner() {
         <img
           src={stageBg}
           alt="RioX Luxury Perfumes Stage"
-          className="h-full w-full object-cover object-[18%_12%] md:object-[left_12%] opacity-90 animate-slow-drift"
+          loading="lazy"
+          decoding="async"
+          className="h-full w-full object-cover object-[18%_12%] md:object-[left_12%] opacity-80 animate-slow-drift"
         />
       </div>
 
-      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-black/40 pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-r from-black/15 via-black/45 to-black/85 pointer-events-none" />
+      {/* Stronger multi-layer scrim so headline & cards never compete with background bottle graphics */}
+      <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/45 to-black/60 pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-r from-black/35 via-black/70 to-black/92 pointer-events-none" />
 
       <span
-        className="silk-ribbon h-32 w-[140%] -left-[20%] top-[16%] opacity-70 pointer-events-none"
+        className="silk-ribbon h-32 w-[140%] -left-[20%] top-[16%] opacity-55 pointer-events-none"
         style={{ '--tilt': '-6deg' } as React.CSSProperties}
       />
       <span
-        className="silk-ribbon h-20 w-[130%] -left-[15%] top-[68%] opacity-60 pointer-events-none"
+        className="silk-ribbon h-20 w-[130%] -left-[15%] top-[68%] opacity-45 pointer-events-none"
         style={{ '--tilt': '5deg', animationDelay: '-5s' } as React.CSSProperties}
       />
       <span className="mist-wisp h-80 w-80 bg-[#D4AF37]/20 -bottom-8 left-[14%] pointer-events-none" />
@@ -564,7 +553,7 @@ export function RioxSignatureBanner() {
                         type="button"
                         onMouseEnter={() => setActiveIdx(idx)}
                         onClick={() => setSelected(p)}
-                        className={`group relative overflow-hidden bg-black/70 backdrop-blur-md border transition-all duration-500 p-1.5 text-center ${
+                        className={`group relative overflow-hidden bg-black/75 backdrop-blur-md border transition-all duration-500 p-1.5 text-center ${
                           isActive
                             ? 'border-[#D4AF37] -translate-y-1.5 shadow-[0_14px_32px_rgba(212,175,55,0.35)]'
                             : 'border-[#C5A46D]/30 hover:border-[#D4AF37]/80 hover:-translate-y-1'
@@ -574,6 +563,8 @@ export function RioxSignatureBanner() {
                           <img
                             src={p.image}
                             alt={p.name}
+                            loading="lazy"
+                            decoding="async"
                             className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
                           />
                         </div>
@@ -645,6 +636,15 @@ const REELS = [
   },
 ];
 
+function formatCollectorName(raw: string): string {
+  const cleaned = raw.trim().replace(/\s+/g, ' ');
+  if (!cleaned) return 'Collector';
+  return cleaned
+    .split(' ')
+    .map((part) => (part.length ? part[0].toUpperCase() + part.slice(1) : ''))
+    .join(' ');
+}
+
 export function Atelier() {
   const [activeReel, setActiveReel] = useState<(typeof REELS)[number] | null>(null);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
@@ -704,7 +704,7 @@ export function Atelier() {
         photoUrl && !photoUrl.startsWith('data:') ? photoUrl : null;
 
       await createFeedback({
-        name: name.trim(),
+        name: formatCollectorName(name),
         city: city.trim() || 'Dubai & Colombo',
         fragrance: fragrance.trim() || 'RIOX Extrait',
         rating,
@@ -736,7 +736,7 @@ export function Atelier() {
     <section id="atelier" className="bg-white py-20 border-t border-[#E8DFD1] scroll-mt-20 overflow-hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <Reveal className="text-center mb-12">
-          <p className="text-[11px] uppercase tracking-[0.45em] text-[#9A7B45] font-medium">Atelier Reels</p>
+          <p className="text-[11px] uppercase tracking-[0.45em] text-[#8B650E] font-medium">Atelier Reels</p>
           <h2 className="mt-3 font-serif text-4xl sm:text-5xl text-[#12100E]">Inside the Maison</h2>
         </Reveal>
 
@@ -751,8 +751,7 @@ export function Atelier() {
                 <video
                   src={r.video}
                   poster={r.poster}
-                  autoPlay
-                  loop
+                  preload="none"
                   muted
                   playsInline
                   className="aspect-[3/4] w-full object-cover transition-all duration-500 group-hover:scale-105"
@@ -775,25 +774,25 @@ export function Atelier() {
           <div>
             <div className="flex items-center gap-2.5">
               <span className="h-px w-8 bg-[#B5945B]" />
-              <p className="text-[10.5px] uppercase tracking-[0.4em] text-[#9A7B45] font-medium">
+              <p className="text-[10.5px] uppercase tracking-[0.4em] text-[#8B650E] font-medium">
                 Client Impressions · Verified Collectors
               </p>
             </div>
             <h3 className="mt-2.5 font-serif text-3xl sm:text-4xl text-[#12100E]">
-              Every Flacon, <span className="italic text-[#9A7B45]">Numbered by Hand</span>
+              Collector <span className="italic text-[#8B650E]">Impressions</span>
             </h3>
           </div>
 
           <div className="flex items-center gap-3">
             {submittedBanner && (
-              <span className="inline-flex items-center gap-1.5 text-xs text-[#9A7B45] font-medium animate-fade-in">
+              <span className="inline-flex items-center gap-1.5 text-xs text-[#8B650E] font-medium animate-fade-in">
                 <CheckCircle2 size={14} /> Published to Maison Wall
               </span>
             )}
             <button
               type="button"
               onClick={() => setFormOpen(true)}
-              className="inline-flex items-center gap-2 rounded-full bg-[#12100E] hover:bg-[#9A7B45] text-[#F7E7CE] hover:text-white px-6 py-3 text-[10.5px] font-semibold uppercase tracking-[0.22em] transition-all duration-300 shadow-[0_10px_25px_rgba(18,16,14,0.18)]"
+              className="inline-flex items-center gap-2 rounded-full bg-[#12100E] hover:bg-[#8B650E] text-[#F7E7CE] hover:text-white px-6 py-3 text-[10.5px] font-semibold uppercase tracking-[0.22em] transition-all duration-300 shadow-[0_10px_25px_rgba(18,16,14,0.18)]"
             >
               <Plus size={14} /> Add Photo &amp; Comment
             </button>
@@ -817,58 +816,63 @@ export function Atelier() {
                 : 'max-w-7xl mx-auto px-4 sm:px-6 flex flex-nowrap sm:flex-wrap overflow-x-auto sm:overflow-visible snap-x snap-mandatory justify-start sm:justify-center gap-4 sm:gap-6 no-scrollbar pb-2 sm:pb-0'
             }
           >
-            {displayReviews.map((r, idx) => (
-              <div
-                key={`${r.id}-${idx}`}
-                className="relative snap-start w-[290px] sm:w-[380px] shrink-0 rounded-2xl bg-[#FAF8F5] border border-[#E6DDD0] hover:border-[#C5A46D] p-6 shadow-[0_12px_32px_rgba(18,16,14,0.05)] hover:shadow-[0_16px_40px_rgba(181,148,91,0.18)] transition-all duration-500 flex flex-col justify-between"
-              >
-                <Quote size={26} className="absolute top-5 right-5 text-[#C5A46D]/25" />
+            {displayReviews.map((r, idx) => {
+              const displayName = formatCollectorName(r.name);
+              return (
+                <div
+                  key={`${r.id}-${idx}`}
+                  className="relative snap-start w-[290px] sm:w-[380px] shrink-0 rounded-2xl bg-[#FAF8F5] border border-[#E6DDD0] hover:border-[#C5A46D] p-6 shadow-[0_12px_32px_rgba(18,16,14,0.05)] hover:shadow-[0_16px_40px_rgba(181,148,91,0.18)] transition-all duration-500 flex flex-col justify-between"
+                >
+                  <Quote size={26} className="absolute top-5 right-5 text-[#C5A46D]/25" />
 
-                <div>
-                  <div className="flex items-center gap-3.5">
-                    <div className="relative h-12 w-12 shrink-0 rounded-full p-0.5 bg-gradient-to-tr from-[#B5945B] via-[#F7E7CE] to-[#9A7B45] shadow-sm">
-                      {r.avatar ? (
-                        <img
-                          src={r.avatar}
-                          alt={r.name}
-                          className="h-full w-full rounded-full object-cover bg-[#12100E]"
-                        />
-                      ) : (
-                        <div className="h-full w-full rounded-full bg-[#12100E] text-[#F7E7CE] flex items-center justify-center font-serif text-lg">
-                          {r.name.charAt(0).toUpperCase()}
-                        </div>
+                  <div>
+                    <div className="flex items-center gap-3.5">
+                      <div className="relative h-12 w-12 shrink-0 rounded-full p-0.5 bg-gradient-to-tr from-[#B5945B] via-[#F7E7CE] to-[#9A7B45] shadow-sm">
+                        {r.avatar ? (
+                          <img
+                            src={r.avatar}
+                            alt={displayName}
+                            loading="lazy"
+                            decoding="async"
+                            className="h-full w-full rounded-full object-cover bg-[#12100E]"
+                          />
+                        ) : (
+                          <div className="h-full w-full rounded-full bg-[#12100E] text-[#F7E7CE] flex items-center justify-center font-serif text-lg">
+                            {displayName.charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="min-w-0">
+                        <p className="font-serif text-lg text-[#12100E] leading-tight truncate">
+                          {displayName}
+                        </p>
+                        <p className="mt-0.5 text-[10px] uppercase tracking-[0.16em] text-[#7A5E32] flex items-center gap-1 truncate">
+                          <ShieldCheck size={11} className="shrink-0" /> Verified · {r.city}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex items-center justify-between">
+                      <div className="flex gap-0.5">
+                        {Array.from({ length: r.rating }, (_, s) => (
+                          <Star key={s} size={11} className="fill-[#C5A46D] text-[#C5A46D]" />
+                        ))}
+                      </div>
+                      {r.fragrance && (
+                        <span className="text-[9px] uppercase tracking-[0.2em] px-2.5 py-0.5 rounded-full bg-[#EFE8DD] text-[#5C441E] font-medium">
+                          {r.fragrance}
+                        </span>
                       )}
                     </div>
 
-                    <div className="min-w-0">
-                      <p className="font-serif text-lg text-[#12100E] leading-tight truncate">
-                        {r.name}
-                      </p>
-                      <p className="mt-0.5 text-[10px] uppercase tracking-[0.16em] text-[#9A7B45] flex items-center gap-1 truncate">
-                        <ShieldCheck size={11} className="shrink-0" /> Verified · {r.city}
-                      </p>
-                    </div>
+                    <p className="mt-3.5 font-serif italic text-[17px] text-[#2B2B2B] leading-relaxed">
+                      “{r.text}”
+                    </p>
                   </div>
-
-                  <div className="mt-4 flex items-center justify-between">
-                    <div className="flex gap-0.5">
-                      {Array.from({ length: r.rating }, (_, s) => (
-                        <Star key={s} size={11} className="fill-[#C5A46D] text-[#C5A46D]" />
-                      ))}
-                    </div>
-                    {r.fragrance && (
-                      <span className="text-[9px] uppercase tracking-[0.2em] px-2.5 py-0.5 rounded-full bg-[#EFE8DD] text-[#7A5E32] font-medium">
-                        {r.fragrance}
-                      </span>
-                    )}
-                  </div>
-
-                  <p className="mt-3.5 font-serif italic text-[17px] text-[#12100E]/85 leading-relaxed">
-                    “{r.text}”
-                  </p>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       ) : (
@@ -1264,6 +1268,7 @@ export function GiftCollection() {
                       src={item.image}
                       alt={item.name}
                       loading="lazy"
+                      decoding="async"
                       className={`h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 ${
                         soldOut ? 'opacity-60 grayscale-[20%]' : ''
                       }`}
@@ -1333,14 +1338,14 @@ export function FindYourSignature() {
       <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
         <video
           src={reel5Video}
-          autoPlay
-          loop
+          preload="none"
           muted
           playsInline
-          className="h-full w-full object-cover object-center opacity-100 brightness-110 contrast-110 saturate-125"
+          className="h-full w-full object-cover object-center opacity-70 brightness-95 contrast-105"
         />
-        <div className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-black/85 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/85 to-transparent" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.78)_0%,rgba(0,0,0,0.55)_55%,rgba(0,0,0,0.92)_100%)]" />
+        <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/95 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black via-black/90 to-transparent" />
       </div>
 
       <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-6">
@@ -1353,7 +1358,7 @@ export function FindYourSignature() {
             <span className="h-px w-8 bg-[#E5C585] shadow-[0_2px_10px_rgba(0,0,0,0.9)]" />
           </div>
 
-          <h2 className="mt-4 font-serif text-5xl sm:text-7xl text-white leading-[1.05] drop-shadow-[0_4px_24px_rgba(0,0,0,0.95)]">
+          <h2 className="mt-4 font-serif text-5xl sm:text-7xl text-white leading-[1.05] drop-shadow-[0_6px_28px_rgba(0,0,0,0.98)]">
             Find Your <span className="italic text-gold-foil">Signature</span>
           </h2>
 
