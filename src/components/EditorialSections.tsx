@@ -170,11 +170,11 @@ export function SignatureCarousel({ excludeIds = [] }: SignatureCarouselProps) {
 
                 <div className="p-4 flex flex-col flex-1 justify-between border-t border-stone-100 group-hover:border-[#D4AF37]/40 bg-white transition-colors duration-300">
                   <div>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <h3 className="font-serif text-xl text-[#1A1A1A] group-hover:text-[#6E4F07] transition-colors duration-200 truncate">
+                    <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 sm:gap-2">
+                      <h3 className="font-serif text-lg sm:text-xl text-[#1A1A1A] group-hover:text-[#6E4F07] transition-colors duration-200 truncate">
                         {p.name}
                       </h3>
-                      <span className="shrink-0 font-serif text-lg font-semibold text-[#2B2B2B] group-hover:text-[#8B650E] transition-colors duration-200">
+                      <span className="shrink-0 font-serif text-base sm:text-lg font-semibold text-[#2B2B2B] group-hover:text-[#8B650E] transition-colors duration-200">
                         {price !== undefined ? format(price, price) : '—'}
                       </span>
                     </div>
@@ -344,7 +344,7 @@ export function PerfumeInMotion() {
 
             <div
               key={activeStage.id}
-              className="relative mt-3.5 bg-[#0B0907]/88 backdrop-blur-xl border border-[#D4AF37]/40 rounded-2xl p-5 shadow-[0_18px_45px_rgba(0,0,0,0.9)] transition-all duration-500 animate-fade-in"
+              className="relative mt-3.5 bg-[#090706]/94 backdrop-blur-xl border border-[#D4AF37]/45 rounded-2xl p-5 shadow-[0_18px_45px_rgba(0,0,0,0.92)] transition-all duration-500 animate-fade-in"
             >
               <div className="flex items-center justify-between text-[9.5px] uppercase tracking-[0.24em] text-[#E6D0A1]">
                 <span>{activeStage.projection}</span>
@@ -503,7 +503,6 @@ export function RioxSignatureBanner() {
         />
       </div>
 
-      {/* Stronger multi-layer scrim so headline & cards never compete with background bottle graphics */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/45 to-black/60 pointer-events-none" />
       <div className="absolute inset-0 bg-gradient-to-r from-black/35 via-black/70 to-black/92 pointer-events-none" />
 
@@ -751,7 +750,9 @@ export function Atelier() {
                 <video
                   src={r.video}
                   poster={r.poster}
-                  preload="none"
+                  preload="metadata"
+                  autoPlay
+                  loop
                   muted
                   playsInline
                   className="aspect-[3/4] w-full object-cover transition-all duration-500 group-hover:scale-105"
@@ -1338,14 +1339,16 @@ export function FindYourSignature() {
       <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
         <video
           src={reel5Video}
-          preload="none"
+          preload="auto"
+          autoPlay
+          loop
           muted
           playsInline
-          className="h-full w-full object-cover object-center opacity-70 brightness-95 contrast-105"
+          className="h-full w-full object-cover object-center opacity-100 brightness-105 contrast-110 saturate-115"
         />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.78)_0%,rgba(0,0,0,0.55)_55%,rgba(0,0,0,0.92)_100%)]" />
-        <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/95 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black via-black/90 to-transparent" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.52)_0%,rgba(0,0,0,0.28)_60%,rgba(0,0,0,0.75)_100%)]" />
+        <div className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-black/80 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/85 to-transparent" />
       </div>
 
       <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-6">
