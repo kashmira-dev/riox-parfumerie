@@ -40,23 +40,30 @@ function getPrimarySizeAndPrice(
   };
 }
 
+function getNormalizedCategory(p: Perfume): ShopCategory | null {
+  const raw = (p as Perfume & { category?: string }).category?.trim().toLowerCase();
+  if (!raw) return null;
+  if (raw === 'men' || raw === 'man' || raw === "men's") return 'Men';
+  if (raw === 'women' || raw === 'woman' || raw === "women's") return 'Women';
+  if (raw === 'unisex') return 'Unisex';
+  if (raw === 'oud') return 'Oud';
+  return null;
+}
+
 function matchesCategory(p: Perfume, selected: 'All' | ShopCategory): boolean {
   if (selected === 'All') return true;
 
-  const rawCategory = (p as Perfume & { category?: string }).category?.trim().toLowerCase();
-  if (rawCategory) {
-    if (selected === 'Men' && (rawCategory === 'men' || rawCategory === 'man' || rawCategory === "men's")) return true;
-    if (selected === 'Women' && (rawCategory === 'women' || rawCategory === 'woman' || rawCategory === "women's")) return true;
-    if (selected === 'Unisex' && rawCategory === 'unisex') return true;
-    if (selected === 'Oud' && rawCategory === 'oud') return true;
+  const explicitCategory = getNormalizedCategory(p);
+  if (explicitCategory) {
+    return explicitCategory === selected;
   }
 
   const hay = `${p.name} ${p.subtitle} ${p.family ?? ''}`.toLowerCase();
   if (selected === 'Oud') return hay.includes('oud');
-  if (selected === 'Men') return /\b(men|man|noir|homme|royal)\b/.test(hay);
-  if (selected === 'Women') return /\b(women|woman|rose|jasmin|jasmine|velvet|femme)\b/.test(hay);
-  if (selected === 'Unisex') return !hay.includes('oud');
-  return true;
+  if (selected === 'Men') return /\b(men|man|noir|homme|royal)\b/.test(hay) && !hay.includes('oud');
+  if (selected === 'Women') return /\b(women|woman|rose|jasmin|jasmine|velvet|femme)\b/.test(hay) && !hay.includes('oud');
+  if (selected === 'Unisex') return !hay.includes('oud') && !/\b(men|man|homme|women|woman|femme)\b/.test(hay);
+  return false;
 }
 
 export default function Collection() {
@@ -157,7 +164,7 @@ export default function Collection() {
               const { size: primarySize, price } = getPrimarySizeAndPrice(p, currency);
               const rating = Math.min(5, Math.max(4, Math.round((p.sillage + 3) / 1.4)));
               const itemCategory =
-                (p as Perfume & { category?: string }).category ||
+                getNormalizedCategory(p) ??
                 (p.name.toLowerCase().includes('oud') ? 'Oud' : 'Unisex');
               const isAdded = addedId === p.id;
 
@@ -265,4 +272,3 @@ export default function Collection() {
     </section>
   );
 }
-

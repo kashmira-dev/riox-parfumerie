@@ -63,15 +63,18 @@ function resolveSizeAndPrice(
   };
 }
 
-/* ─── Section 2 — Signature Collection (Crisp White Editorial Cards + Glass View Button) ─── */
+/* ─── Section 2 — Signature Collection (4-Card Page Carousel + Warm Ivory Contrast) ─── */
 interface SignatureCarouselProps {
   excludeIds?: string[];
 }
+
+const SIGNATURE_PAGE_SIZE = 4;
 
 export function SignatureCarousel({ excludeIds = [] }: SignatureCarouselProps) {
   const { format, currency, region } = useStore();
   const [perfumes, setPerfumes] = useState<Perfume[]>([]);
   const [selected, setSelected] = useState<Perfume | null>(null);
+  const [pageIdx, setPageIdx] = useState(0);
   const trackRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -81,131 +84,180 @@ export function SignatureCarousel({ excludeIds = [] }: SignatureCarouselProps) {
   const featuredList = useMemo(() => {
     const excluded = new Set(excludeIds);
     const filtered = perfumes.filter((p) => !excluded.has(p.id));
-    return (filtered.length > 0 ? filtered : perfumes).slice(0, 6);
+    return (filtered.length > 0 ? filtered : perfumes).slice(0, 8);
   }, [perfumes, excludeIds]);
 
-  const scrollBy = (dir: 1 | -1) => {
-    trackRef.current?.scrollBy({ left: dir * 320, behavior: 'smooth' });
+  const pages = useMemo(() => {
+    const chunks: Perfume[][] = [];
+    for (let i = 0; i < featuredList.length; i += SIGNATURE_PAGE_SIZE) {
+      chunks.push(featuredList.slice(i, i + SIGNATURE_PAGE_SIZE));
+    }
+    return chunks;
+  }, [featuredList]);
+
+  const totalPages = pages.length;
+
+  useEffect(() => {
+    if (totalPages > 0 && pageIdx >= totalPages) {
+      setPageIdx(0);
+    }
+  }, [totalPages, pageIdx]);
+
+  const goToPage = (nextPage: number) => {
+    if (totalPages === 0) return;
+    const wrapped = ((nextPage % totalPages) + totalPages) % totalPages;
+    setPageIdx(wrapped);
+    trackRef.current?.scrollTo({
+      left: wrapped * (trackRef.current?.clientWidth || 0),
+      behavior: 'smooth',
+    });
   };
 
   return (
     <section
       id="collection"
-      className="bg-white py-14 sm:py-16 lg:py-20 scroll-mt-20 overflow-hidden border-y border-stone-200"
+      className="bg-[#EFE9DE] py-14 sm:py-16 lg:py-20 scroll-mt-20 overflow-hidden border-y border-[#C5A46D]/45"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <Reveal className="flex items-end justify-between gap-6 mb-8 sm:mb-10">
           <div className="min-w-0">
-            <div className="h-px w-16 mb-3.5 bg-[#C59B27]" />
-            <p className="text-[10px] uppercase tracking-[0.38em] text-[#8B650E] font-semibold">
+            <div className="h-px w-16 mb-3.5 bg-[#8B650E]" />
+            <p className="text-[10px] uppercase tracking-[0.38em] text-[#7A5708] font-semibold">
               Featured Perfume Products
             </p>
-            <h2 className="mt-2 font-serif text-3xl sm:text-5xl text-[#1A1A1A] leading-tight">
+            <h2 className="mt-2 font-serif text-3xl sm:text-5xl text-[#12100E] leading-tight">
               Signature <span className="italic text-[#8B650E]">Collection</span>
             </h2>
           </div>
 
-          <div className="hidden sm:flex gap-2.5">
+          <div className="flex items-center gap-2.5">
+            {totalPages > 1 && (
+              <div className="hidden sm:flex items-center gap-1.5 mr-2">
+                {pages.map((_, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => goToPage(idx)}
+                    aria-label={`Go to page ${idx + 1}`}
+                    className={`h-2 rounded-full transition-all duration-300 ${
+                      pageIdx === idx
+                        ? 'w-6 bg-[#12100E]'
+                        : 'w-2 bg-[#12100E]/25 hover:bg-[#8B650E]'
+                    }`}
+                  />
+                ))}
+              </div>
+            )}
             <button
               type="button"
-              onClick={() => scrollBy(-1)}
-              aria-label="Previous fragrances"
-              className="h-11 w-11 border border-stone-300 bg-white text-[#1A1A1A] hover:border-[#C59B27] hover:bg-[#C59B27] hover:text-white hover:shadow-[0_6px_18px_rgba(197,155,39,0.28)] transition-all duration-200 flex items-center justify-center"
+              onClick={() => goToPage(pageIdx - 1)}
+              aria-label="Previous 4 fragrances"
+              className="h-11 w-11 border border-[#12100E]/30 bg-[#FAF7F2] text-[#12100E] hover:border-[#12100E] hover:bg-[#12100E] hover:text-[#F7E7CE] shadow-sm transition-all duration-200 flex items-center justify-center"
             >
               <ChevronLeft size={17} />
             </button>
             <button
               type="button"
-              onClick={() => scrollBy(1)}
-              aria-label="Next fragrances"
-              className="h-11 w-11 border border-stone-300 bg-white text-[#1A1A1A] hover:border-[#C59B27] hover:bg-[#C59B27] hover:text-white hover:shadow-[0_6px_18px_rgba(197,155,39,0.28)] transition-all duration-200 flex items-center justify-center"
+              onClick={() => goToPage(pageIdx + 1)}
+              aria-label="Next 4 fragrances"
+              className="h-11 w-11 border border-[#12100E]/30 bg-[#FAF7F2] text-[#12100E] hover:border-[#12100E] hover:bg-[#12100E] hover:text-[#F7E7CE] shadow-sm transition-all duration-200 flex items-center justify-center"
             >
               <ChevronRight size={17} />
             </button>
           </div>
         </Reveal>
-      </div>
 
-      <div
-        ref={trackRef}
-        className="no-scrollbar flex gap-4 sm:gap-5 overflow-x-auto snap-x snap-mandatory px-4 sm:px-6 lg:px-[max(1.5rem,calc((100vw-80rem)/2+1.5rem))] pb-4"
-      >
-        {featuredList.map((p, i) => {
-          const { size: defaultSize, price } = resolveSizeAndPrice(p, currency);
-          const soldOut = p.inStock === false || (typeof p.stockQty === 'number' && p.stockQty <= 0);
-          const catLabel =
-            (p as Perfume & { category?: string }).category ??
-            (p.name.toLowerCase().includes('oud') ? 'Oud' : 'Unisex');
-
-          return (
-            <Reveal
-              key={p.id}
-              delay={i * 50}
-              className="snap-start shrink-0 w-[250px] sm:w-[300px] min-w-0"
+        <div
+          ref={trackRef}
+          className="no-scrollbar flex overflow-x-auto snap-x snap-mandatory scroll-smooth"
+        >
+          {pages.map((group, pageIndex) => (
+            <div
+              key={pageIndex}
+              className="w-full shrink-0 snap-start grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5"
             >
-              <div
-                onClick={() => setSelected(p)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setSelected(p);
-                  }
-                }}
-                className="group relative cursor-pointer bg-white border border-stone-200/90 hover:border-[#D4AF37] hover:-translate-y-1 shadow-[0_6px_22px_rgba(15,15,15,0.05)] hover:shadow-[0_14px_34px_rgba(212,175,55,0.22),0_4px_14px_rgba(15,15,15,0.08)] transition-all duration-300 flex flex-col h-full overflow-hidden"
-              >
-                <div className="relative aspect-[4/4.5] overflow-hidden bg-[#FAF8F4]">
-                  <img
-                    src={p.image}
-                    alt={p.name}
-                    loading="lazy"
-                    decoding="async"
-                    className={`h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105 ${
-                      soldOut ? 'opacity-60 grayscale-[25%]' : ''
-                    }`}
-                  />
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[#F5D061]/0 via-[#F5D061]/0 to-[#F5D061]/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                </div>
+              {group.map((p, i) => {
+                const { size: defaultSize, price } = resolveSizeAndPrice(p, currency);
+                const soldOut = p.inStock === false || (typeof p.stockQty === 'number' && p.stockQty <= 0);
+                const catLabel =
+                  (p as Perfume & { category?: string }).category ??
+                  (p.name.toLowerCase().includes('oud') ? 'Oud' : 'Unisex');
 
-                <div className="p-3.5 sm:p-4 flex flex-col flex-1 justify-between border-t border-stone-100 group-hover:border-[#D4AF37]/40 bg-white transition-colors duration-300 min-w-0">
-                  <div className="min-w-0">
-                    <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5 sm:gap-2">
-                      <h3 className="font-serif text-lg sm:text-xl text-[#1A1A1A] group-hover:text-[#6E4F07] transition-colors duration-200 truncate">
-                        {p.name}
-                      </h3>
-                      <span className="shrink-0 font-serif text-base sm:text-lg font-semibold text-[#2B2B2B] group-hover:text-[#8B650E] transition-colors duration-200 tabular-nums">
-                        {price !== undefined ? format(price, price) : '—'}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs text-[#2B2B2B]/80 line-clamp-2 leading-relaxed">
-                      {p.subtitle}
-                    </p>
-                    <p className="mt-2 text-[10px] font-medium uppercase tracking-[0.2em] text-[#2B2B2B]/70 truncate">
-                      {catLabel} · {defaultSize === 'discovery' ? 'Set' : defaultSize} · {region === 'UAE' ? 'AED' : 'LKR'}
-                    </p>
-                  </div>
-
-                  <div className="mt-4 pt-3 border-t border-stone-200 group-hover:border-[#D4AF37]/30 flex items-center transition-colors duration-300">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelected(p);
+                return (
+                  <Reveal
+                    key={p.id}
+                    delay={i * 45}
+                    className="min-w-0"
+                  >
+                    <div
+                      onClick={() => setSelected(p)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelected(p);
+                        }
                       }}
-                      className="group/btn relative min-h-[40px] w-full overflow-hidden rounded-sm border border-stone-300/90 bg-white/80 backdrop-blur-md hover:border-[#C59B27]/80 hover:bg-gradient-to-r hover:from-[#FFFDF7]/95 hover:via-[#FAF1D4]/90 hover:to-[#FFFDF7]/95 text-[#1A1A1A] hover:text-[#6E4F07] shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] hover:shadow-[0_8px_22px_rgba(197,155,39,0.22),inset_0_1px_0_rgba(255,255,255,1)] py-2.5 text-[10px] font-semibold uppercase tracking-[0.22em] transition-all duration-300"
+                      className="group relative cursor-pointer bg-[#FAF7F2] border border-[#12100E]/18 hover:border-[#8B650E] hover:-translate-y-1.5 shadow-[0_8px_24px_rgba(18,16,14,0.08)] hover:shadow-[0_18px_38px_rgba(18,16,14,0.22),0_0_0_1px_rgba(184,134,11,0.45)] transition-all duration-300 flex flex-col h-full overflow-hidden"
                     >
-                      <span className="pointer-events-none absolute inset-y-0 -left-full w-1/2 -skew-x-25 bg-gradient-to-r from-transparent via-white/85 to-transparent transition-transform duration-700 ease-out group-hover/btn:translate-x-[350%]" />
-                      <span className="relative z-10">
-                        {soldOut ? 'Sold Out · View' : 'View'}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </Reveal>
-          );
-        })}
+                      <div className="relative aspect-[4/4.4] overflow-hidden bg-[#E6DFD2] border-b border-[#12100E]/15">
+                        <img
+                          src={p.image}
+                          alt={p.name}
+                          loading="lazy"
+                          decoding="async"
+                          className={`h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105 ${
+                            soldOut ? 'opacity-60 grayscale-[25%]' : ''
+                          }`}
+                        />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#12100E]/55 via-[#12100E]/10 to-transparent opacity-60 group-hover:opacity-90 transition-opacity duration-300" />
+                        <span className="absolute top-2.5 left-2.5 bg-[#12100E]/90 text-[#F7E7CE] border border-[#D4AF37]/40 px-2 py-0.5 text-[8.5px] font-semibold uppercase tracking-[0.2em]">
+                          {catLabel}
+                        </span>
+                      </div>
+
+                      <div className="p-3 sm:p-4 flex flex-col flex-1 justify-between bg-[#FAF7F2] group-hover:bg-[#FFFDF9] transition-colors duration-300 min-w-0">
+                        <div className="min-w-0">
+                          <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5 sm:gap-2">
+                            <h3 className="font-serif text-base sm:text-lg text-[#12100E] group-hover:text-[#6E4F07] transition-colors duration-200 truncate">
+                              {p.name}
+                            </h3>
+                            <span className="shrink-0 font-serif text-sm sm:text-base font-semibold text-[#12100E] group-hover:text-[#8B650E] transition-colors duration-200 tabular-nums">
+                              {price !== undefined ? format(price, price) : '—'}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[11px] sm:text-xs text-[#2B2B2B]/80 line-clamp-2 leading-relaxed">
+                            {p.subtitle}
+                          </p>
+                          <p className="mt-2 text-[9.5px] font-medium uppercase tracking-[0.18em] text-[#5C441E] truncate">
+                            {defaultSize === 'discovery' ? 'Set' : defaultSize} · {region === 'UAE' ? 'AED' : 'LKR'}
+                          </p>
+                        </div>
+
+                        <div className="mt-3.5 pt-3 border-t border-[#12100E]/15 group-hover:border-[#8B650E]/45 flex items-center transition-colors duration-300">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelected(p);
+                            }}
+                            className="group/btn relative min-h-[38px] w-full overflow-hidden rounded-sm border border-[#12100E]/85 bg-[#12100E] group-hover:bg-gradient-to-r group-hover:from-[#12100E] group-hover:via-[#2A200B] group-hover:to-[#12100E] text-[#F7E7CE] group-hover:text-[#F5D061] shadow-sm group-hover:shadow-[0_8px_20px_rgba(18,16,14,0.28)] py-2 text-[10px] font-semibold uppercase tracking-[0.22em] transition-all duration-300"
+                          >
+                            <span className="pointer-events-none absolute inset-y-0 -left-full w-1/2 -skew-x-25 bg-gradient-to-r from-transparent via-[#F5D061]/30 to-transparent transition-transform duration-700 ease-out group-hover/btn:translate-x-[350%]" />
+                            <span className="relative z-10">
+                              {soldOut ? 'Sold Out · View' : 'View'}
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </Reveal>
+                );
+              })}
+            </div>
+          ))}
+        </div>
       </div>
 
       <PerfumeModal perfume={selected} onClose={() => setSelected(null)} />
