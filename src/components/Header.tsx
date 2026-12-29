@@ -64,21 +64,21 @@ export default function Header({ onOpenCart }: Props) {
         }`}
       >
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 sm:gap-4">
-          {/* Fixed RX Monogram Crest Inside Circle + Crisp White RIOX with Gold Shimmer Sweep */}
-          <Link to="/" className="flex items-center gap-2 sm:gap-3 group shrink-0 min-w-0">
-            <div className="relative flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full border border-[#D4AF37]/60 bg-[#050505] overflow-hidden shadow-[0_0_16px_rgba(212,175,55,0.25)] group-hover:border-[#F7E7CE] group-hover:shadow-[0_0_24px_rgba(212,175,55,0.55)] transition-all duration-300">
+          {/* Larger RX Monogram Crest + Crisp RIOX Wordmark */}
+          <Link to="/" className="flex items-center gap-2.5 sm:gap-3.5 group shrink-0 min-w-0">
+            <div className="relative flex h-11 w-11 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-full border border-[#D4AF37]/75 bg-[#050505] overflow-hidden shadow-[0_0_18px_rgba(212,175,55,0.28)] group-hover:border-[#F7E7CE] group-hover:shadow-[0_0_26px_rgba(212,175,55,0.55)] transition-all duration-300">
               <img
                 src={rioxLogo}
                 alt="RIOX Monogram"
-                className="h-[64%] w-[64%] object-contain object-center select-none pointer-events-none"
+                className="h-full w-full object-cover object-center select-none pointer-events-none"
               />
             </div>
 
-            <div className="flex items-baseline gap-2 sm:gap-2.5 min-w-0">
-              <span className="font-serif text-lg sm:text-[25px] tracking-[0.2em] sm:tracking-[0.32em] leading-none font-medium text-transparent bg-clip-text bg-[linear-gradient(110deg,#FFFFFF_32%,#D4AF37_46%,#FFF5D6_50%,#D4AF37_54%,#FFFFFF_68%)] bg-[length:240%_100%] animate-[rioxWhiteGoldShimmer_3.8s_ease-in-out_infinite] drop-shadow-[0_2px_10px_rgba(212,175,55,0.2)] whitespace-nowrap">
+            <div className="flex items-baseline gap-2 sm:gap-3 min-w-0">
+              <span className="font-serif text-xl sm:text-[28px] tracking-[0.22em] sm:tracking-[0.32em] leading-none font-medium text-transparent bg-clip-text bg-[linear-gradient(110deg,#FFFFFF_32%,#D4AF37_46%,#FFF5D6_50%,#D4AF37_54%,#FFFFFF_68%)] bg-[length:240%_100%] animate-[rioxWhiteGoldShimmer_3.8s_ease-in-out_infinite] drop-shadow-[0_2px_10px_rgba(212,175,55,0.2)] whitespace-nowrap">
                 RIOX
               </span>
-              <span className="hidden md:block text-[8.5px] uppercase tracking-[0.42em] text-white/60 border-l border-[#D4AF37]/35 pl-2.5 whitespace-nowrap">
+              <span className="hidden md:block text-[9px] uppercase tracking-[0.42em] text-white/65 border-l border-[#D4AF37]/35 pl-3 whitespace-nowrap">
                 Parfumerie
               </span>
             </div>
@@ -107,8 +107,8 @@ export default function Header({ onOpenCart }: Props) {
 
           {/* Right Action Controls */}
           <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-            {/* Metallic Gold Currency Switcher */}
-            <div className="flex items-center rounded-full border border-[#D4AF37]/45 bg-black/70 p-0.5 shadow-[inset_0_1px_4px_rgba(0,0,0,0.8),0_0_18px_rgba(212,175,55,0.12)]">
+            {/* Clean Border-Only Currency Switcher (No Gold Fill) */}
+            <div className="flex items-center gap-1 rounded-full border border-[#D4AF37]/35 bg-black/75 p-0.5">
               {(['UAE', 'SL'] as Region[]).map((r) => {
                 const active = region === r;
                 return (
@@ -116,10 +116,10 @@ export default function Header({ onOpenCart }: Props) {
                     key={r}
                     type="button"
                     onClick={() => setRegion(r)}
-                    className={`px-2 sm:px-3 py-1 rounded-full text-[9px] sm:text-[10px] font-bold tracking-wider whitespace-nowrap transition-all duration-300 ${
+                    className={`px-2.5 sm:px-3 py-1 rounded-full text-[9px] sm:text-[10px] font-semibold tracking-wider whitespace-nowrap transition-all duration-200 ${
                       active
-                        ? 'bg-gradient-to-r from-[#F7E7CE] via-[#D4AF37] to-[#B8860B] text-[#0A0806] shadow-[0_0_14px_rgba(212,175,55,0.55)]'
-                        : 'text-softwhite/65 hover:text-[#F7E7CE]'
+                        ? 'border border-[#F7E7CE]/80 text-[#F7E7CE] bg-transparent'
+                        : 'border border-transparent text-softwhite/60 hover:text-white'
                     }`}
                   >
                     {r === 'UAE' ? '🇦🇪 AED' : '🇱🇰 LKR'}
