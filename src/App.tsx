@@ -102,10 +102,12 @@ function AccountPage() {
   );
 }
 
+const routerBasename = import.meta.env.BASE_URL.replace(/\/+$/, '') || '/';
+
 export default function App() {
   return (
     <StoreProvider>
-      <BrowserRouter basename="/riox-parfumerie">
+      <BrowserRouter basename={routerBasename}>
         <ScrollToTop />
         <Routes>
           <Route path="/admin/*" element={<Admin />} />
