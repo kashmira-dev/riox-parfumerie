@@ -44,6 +44,22 @@ a,
   }
 }
 
+/* Mobile safe-area & hero readability guardrails */
+.riox-safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+@media (max-width: 639px) {
+  .riox-hero-scrim {
+    background: linear-gradient(
+      180deg,
+      rgba(8, 7, 6, 0.72) 0%,
+      rgba(8, 7, 6, 0.86) 52%,
+      rgba(8, 7, 6, 0.96) 100%
+    );
+  }
+}
+
 /* 1. Infinite Marquee Ticker (Top Announcement Bar) */
 @keyframes marqueeRoll {
   0% { transform: translate3d(0%, 0, 0); }
