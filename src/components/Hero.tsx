@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 
@@ -8,11 +9,36 @@ import bg4 from '../public/bg22.png';
 import bg3 from '../public/bg8.png';
 
 const HERO_BACKGROUNDS = [
-  { src: bg1, enterFrom: 'translate-x-16 -translate-y-4', pos: 'object-[center_12%]' },
-  { src: bg2, enterFrom: '-translate-y-16', pos: 'object-[center_15%]' },
-  { src: bg3, enterFrom: '-translate-x-16 translate-y-4', pos: 'object-[center_10%]' },
-  { src: bg4, enterFrom: 'translate-y-16', pos: 'object-[center_12%]' },
-  { src: bg5, enterFrom: 'translate-x-16 translate-y-6', pos: 'object-[center_14%]' },
+  {
+    src: bg1,
+    enterFrom: 'translate-x-16 -translate-y-4',
+    pos: 'sm:object-[center_12%]',
+    mobilePos: 'object-[78%_center]',
+  },
+  {
+    src: bg2,
+    enterFrom: '-translate-y-16',
+    pos: 'sm:object-[center_15%]',
+    mobilePos: 'object-[72%_center]',
+  },
+  {
+    src: bg3,
+    enterFrom: '-translate-x-16 translate-y-4',
+    pos: 'sm:object-[center_10%]',
+    mobilePos: 'object-[76%_center]',
+  },
+  {
+    src: bg4,
+    enterFrom: 'translate-y-16',
+    pos: 'sm:object-[center_12%]',
+    mobilePos: 'object-[74%_center]',
+  },
+  {
+    src: bg5,
+    enterFrom: 'translate-x-16 translate-y-6',
+    pos: 'sm:object-[center_14%]',
+    mobilePos: 'object-[78%_center]',
+  },
 ];
 
 // Clear, Glowing Rising Gold & Silver Orbs
@@ -69,7 +95,7 @@ export default function Hero() {
   return (
     <section
       id="top"
-      className="relative h-[calc(100vh-84px)] min-h-[580px] flex items-center overflow-hidden bg-[#080706]"
+      className="relative h-[calc(100svh-76px)] sm:h-[calc(100vh-84px)] min-h-[540px] sm:min-h-[580px] flex items-center overflow-hidden bg-[#080706]"
     >
       {/* Full-Bleed True-Color Background Images with Directional Glide & Blur Exit */}
       <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
@@ -94,15 +120,15 @@ export default function Hero() {
               <img
                 src={bg.src}
                 alt={`RIOX Parfumerie Scene ${idx + 1}`}
-                className={`h-full w-full object-cover ${bg.pos} opacity-100 brightness-105 contrast-105 saturate-110`}
+                className={`h-full w-full object-cover ${bg.mobilePos} ${bg.pos} opacity-100 brightness-105 contrast-105 saturate-110`}
               />
             </div>
           );
         })}
       </div>
 
-      {/* Left-Side Only Dark Vignette (Keeps Right Side 100% True Image Colors) */}
-      <div className="absolute inset-0 bg-gradient-to-r from-[#080706]/95 via-[#080706]/72 via-45% to-transparent z-[4] pointer-events-none" />
+      {/* Left-Side Only Dark Vignette + Mobile Full Readability Scrim */}
+      <div className="riox-hero-scrim absolute inset-0 bg-gradient-to-r from-[#080706]/95 via-[#080706]/72 via-45% to-transparent z-[4] pointer-events-none" />
       <div className="absolute inset-y-0 left-0 w-full lg:w-[55%] bg-[radial-gradient(circle_at_25%_50%,rgba(8,7,6,0.65),transparent_75%)] z-[4] pointer-events-none" />
       {/* Subtle Bottom Edge Blend */}
       <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#080706]/85 to-transparent z-[4] pointer-events-none" />
@@ -128,7 +154,7 @@ export default function Hero() {
                 boxShadow: orb.isSilver
                   ? '0 0 12px rgba(255, 255, 255, 0.85), 0 0 22px rgba(255, 255, 255, 0.45)'
                   : '0 0 14px rgba(247, 231, 206, 0.95), 0 0 26px rgba(212, 175, 55, 0.65)',
-              } as React.CSSProperties
+              } as CSSProperties
             }
           />
         ))}
@@ -145,20 +171,20 @@ export default function Hero() {
               {/* Top Pill Badge */}
               <div className="inline-flex items-center gap-3 mb-3 px-3.5 py-1 rounded-full border border-[#D4AF37]/40 bg-black/55 backdrop-blur-md">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#D4AF37] shadow-[0_0_8px_#D4AF37]" />
-                <span className="text-[9.5px] sm:text-[10px] uppercase tracking-[0.36em] text-[#F7E7CE] font-semibold">
+                <span className="text-[9.5px] sm:text-[10px] uppercase tracking-[0.22em] sm:tracking-[0.36em] text-[#F7E7CE] font-semibold">
                   The RIOX Fragrance Collection
                 </span>
               </div>
 
               {/* Uppercase Display Headline */}
-              <h1 className="font-display text-lg sm:text-xl lg:text-2xl tracking-[0.28em] text-gold-shimmer uppercase animate-fade-in-up drop-shadow-[0_2px_14px_rgba(0,0,0,0.95)] leading-snug">
+              <h1 className="font-display text-lg sm:text-xl lg:text-2xl tracking-[0.16em] sm:tracking-[0.28em] text-gold-shimmer uppercase animate-fade-in-up drop-shadow-[0_2px_14px_rgba(0,0,0,0.95)] leading-snug">
                 Beyond The Ordinary.
                 <span className="block text-[#F9F6F0] mt-0.5">Be Unforgettable.</span>
               </h1>
 
               {/* Sub-tagline */}
               <p
-                className="mt-2.5 text-[10px] sm:text-[10.5px] uppercase tracking-[0.34em] text-[#F7E7CE] font-medium animate-fade-in-up drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]"
+                className="mt-2.5 text-[10px] sm:text-[10.5px] uppercase tracking-[0.2em] sm:tracking-[0.34em] text-[#F7E7CE] font-medium animate-fade-in-up drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]"
                 style={{ animationDelay: '0.08s' }}
               >
                 Discover The Power of Your Signature Scent
@@ -194,13 +220,13 @@ export default function Hero() {
               >
                 <a
                   href="#collection"
-                  className="btn-gold-gradient btn-gold-sweep inline-block px-9 py-3.5 text-[11px] font-semibold uppercase tracking-[0.25em] shadow-[0_12px_34px_rgba(212,175,55,0.35)]"
+                  className="btn-gold-gradient btn-gold-sweep inline-block px-7 sm:px-9 py-3.5 text-[11px] font-semibold uppercase tracking-[0.2em] sm:tracking-[0.25em] shadow-[0_12px_34px_rgba(212,175,55,0.35)]"
                 >
                   Discover Collection
                 </a>
                 <a
                   href="#discovery"
-                  className="inline-block border border-[#D4AF37]/75 bg-black/65 backdrop-blur-md px-8 py-3.5 text-[11px] font-medium uppercase tracking-[0.22em] text-[#F7E7CE] hover:border-[#F7E7CE] hover:bg-[#D4AF37]/20 transition-all duration-300 shadow-[0_10px_28px_rgba(0,0,0,0.7)]"
+                  className="inline-block border border-[#D4AF37]/75 bg-black/65 backdrop-blur-md px-6 sm:px-8 py-3.5 text-[11px] font-medium uppercase tracking-[0.18em] sm:tracking-[0.22em] text-[#F7E7CE] hover:border-[#F7E7CE] hover:bg-[#D4AF37]/20 transition-all duration-300 shadow-[0_10px_28px_rgba(0,0,0,0.7)]"
                 >
                   Explore Fragrances
                 </a>
