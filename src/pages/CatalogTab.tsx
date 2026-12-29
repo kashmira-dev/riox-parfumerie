@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 import {
   Plus,
@@ -285,6 +286,7 @@ export default function CatalogTab() {
   };
 
   const toggleStock = async (p: PerfumeWithCategory) => {
+    setSaveError('');
     const soldOut = isPerfumeSoldOut(p);
     const nextInStock = soldOut;
     const nextQty = nextInStock
@@ -293,14 +295,25 @@ export default function CatalogTab() {
         : 10
       : 0;
     const updated: PerfumeWithCategory = { ...p, inStock: nextInStock, stockQty: nextQty };
-    await savePerfume(updated as Perfume);
-    setPerfumes((prev) => prev.map((x) => (x.id === p.id ? updated : x)));
+    try {
+      await savePerfume(updated as Perfume);
+      setPerfumes((prev) => prev.map((x) => (x.id === p.id ? updated : x)));
+    } catch (err) {
+      console.error('Failed to update stock status:', err);
+      setSaveError(err instanceof Error ? err.message : 'Could not update stock status.');
+    }
   };
 
   const remove = async (p: PerfumeWithCategory) => {
     if (!window.confirm(`Delete "${p.name}" from the catalog?`)) return;
-    await deletePerfume(p.id);
-    setPerfumes((prev) => prev.filter((x) => x.id !== p.id));
+    setSaveError('');
+    try {
+      await deletePerfume(p.id);
+      setPerfumes((prev) => prev.filter((x) => x.id !== p.id));
+    } catch (err) {
+      console.error('Failed to delete perfume:', err);
+      setSaveError(err instanceof Error ? err.message : 'Could not delete perfume.');
+    }
   };
 
   const seed = async () => {
@@ -343,6 +356,23 @@ export default function CatalogTab() {
           </button>
         </div>
       </div>
+
+      {saveError && !draft && (
+        <div className="flex items-start justify-between gap-3 rounded-xl border border-red-500/40 bg-red-500/10 p-3.5 text-xs text-red-200">
+          <div className="flex items-start gap-2">
+            <AlertCircle size={15} className="shrink-0 mt-0.5 text-red-400" />
+            <span>{saveError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSaveError('')}
+            aria-label="Dismiss error"
+            className="text-red-300 hover:text-white"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
 
       {loading ? (
         <div className="flex justify-center py-16">
@@ -744,3 +774,6 @@ export default function CatalogTab() {
     </div>
   );
 }
+
+
+

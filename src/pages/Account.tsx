@@ -5,13 +5,15 @@ import {
   createUserWithEmailAndPassword,
   sendEmailVerification,
   signOut,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
   type User,
 } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, authPersistenceReady, db } from '@/firebase';
 import { getUserOrders, getUserProfile, upsertUserProfile } from '@/services/dataService';
 import type { Order, UserProfile } from '@/types';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Crown,
   LogOut,
@@ -21,12 +23,17 @@ import {
   Sparkles,
   ArrowLeft,
   Lock,
+  Eye,
+  EyeOff,
   Mail,
   Search,
   User as UserIcon,
   Phone,
   MapPin,
+  X,
 } from 'lucide-react';
+
+const ADMIN_EMAILS = ['himashikashmira2003@gmail.com'];
 
 interface TrackedOrder {
   id: string;
@@ -40,6 +47,7 @@ interface TrackedOrder {
   emirateOrDistrict?: string;
   createdAt?: number | { seconds: number };
   items?: { name: string; size: string; qty: number; unitPrice?: number }[];
+  isDeleted?: boolean;
 }
 
 function formatOrderPrice(order: TrackedOrder) {
@@ -49,18 +57,30 @@ function formatOrderPrice(order: TrackedOrder) {
 }
 
 export default function Account() {
+  const navigate = useNavigate();
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [isAdminUser, setIsAdminUser] = useState(false);
+  const [hasAdminClaim, setHasAdminClaim] = useState(false);
   const [isRegister, setIsRegister] = useState(false);
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
   const [orders, setOrders] = useState<Order[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
+
+  // Step-up Admin Panel verification modal state
+  const [adminModalOpen, setAdminModalOpen] = useState(false);
+  const [adminEmailInput, setAdminEmailInput] = useState('');
+  const [adminPasswordInput, setAdminPasswordInput] = useState('');
+  const [showAdminPassword, setShowAdminPassword] = useState(false);
+  const [adminAuthError, setAdminAuthError] = useState('');
+  const [adminVerifying, setAdminVerifying] = useState(false);
 
   // Profile edit state
   const [editName, setEditName] = useState('');
@@ -82,9 +102,15 @@ export default function Account() {
     return onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
       if (currentUser) {
+        const userEmail = currentUser.email?.trim().toLowerCase() ?? '';
+        const tokenResult = await currentUser.getIdTokenResult().catch(() => null);
+        const claimIsAdmin = tokenResult?.claims?.admin === true;
+        setHasAdminClaim(claimIsAdmin);
+        setIsAdminUser(claimIsAdmin);
+        setAdminEmailInput(userEmail);
+
         setOrdersLoading(true);
         try {
-          const userEmail = currentUser.email?.toLowerCase() ?? '';
           const [prof, userOrders] = await Promise.all([
             getUserProfile(currentUser.uid).catch(() => null),
             getUserOrders(currentUser.uid, userEmail).catch(() => []),
@@ -100,11 +126,67 @@ export default function Account() {
           setOrdersLoading(false);
         }
       } else {
+        setIsAdminUser(false);
+        setHasAdminClaim(false);
+        setAdminModalOpen(false);
         setProfile(null);
         setOrders([]);
       }
     });
   }, []);
+
+  const openAdminModal = () => {
+    const currentEmail = user?.email?.trim().toLowerCase() ?? '';
+    setAdminEmailInput(currentEmail);
+    setAdminPasswordInput('');
+    setShowAdminPassword(false);
+    setAdminAuthError('');
+    setAdminModalOpen(true);
+  };
+
+  const handleAdminStepUpVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !user.email) return;
+
+    const enteredEmail = adminEmailInput.trim().toLowerCase();
+    const currentEmail = user.email.trim().toLowerCase();
+
+    if (enteredEmail !== currentEmail || !ADMIN_EMAILS.includes(enteredEmail)) {
+      setAdminAuthError('This account is not authorized for Admin Panel access.');
+      return;
+    }
+
+    if (!adminPasswordInput) {
+      setAdminAuthError('Please enter your admin password.');
+      return;
+    }
+
+    setAdminVerifying(true);
+    setAdminAuthError('');
+    try {
+      const credential = EmailAuthProvider.credential(currentEmail, adminPasswordInput);
+      await reauthenticateWithCredential(user, credential);
+      const refreshedToken = await user.getIdTokenResult(true);
+      const claimIsAdmin = refreshedToken?.claims?.admin === true;
+      setHasAdminClaim(claimIsAdmin);
+      setIsAdminUser(claimIsAdmin);
+
+      if (!claimIsAdmin) {
+        setAdminAuthError('Admin custom claim (admin: true) is missing on this account.');
+        return;
+      }
+
+      sessionStorage.setItem('riox_admin_verified_at', String(Date.now()));
+      setAdminModalOpen(false);
+      setAdminPasswordInput('');
+      navigate('/admin');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Verification failed.';
+      setAdminAuthError(msg.replace('Firebase: ', ''));
+    } finally {
+      setAdminVerifying(false);
+    }
+  };
 
   const handleTrackOrder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -126,11 +208,16 @@ export default function Account() {
     try {
       const snap = await getDoc(doc(db, 'orders', normalizedId));
       if (!snap.exists()) {
-        setTrackError(`No order found with ID "${normalizedId}". Check your reference and try again.`);
+        setTrackError('Order not found');
         return;
       }
 
       const data = snap.data() as Omit<TrackedOrder, 'id'>;
+      if (data.isDeleted === true) {
+        setTrackError('Order not found');
+        return;
+      }
+
       setTrackedOrder({
         id: snap.id,
         orderNumber: data.orderNumber || snap.id,
@@ -397,13 +484,21 @@ export default function Account() {
               <div className="relative">
                 <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#F5D061]/70" />
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Password (min 6 characters)"
-                  className="w-full rounded-xl bg-black/60 border border-[#D4AF37]/30 pl-10 pr-4 py-3 text-sm text-white placeholder:text-ivory/35 focus:border-[#F5D061] focus:outline-none"
+                  className="w-full rounded-xl bg-black/60 border border-[#D4AF37]/30 pl-10 pr-11 py-3 text-sm text-white placeholder:text-ivory/35 focus:border-[#F5D061] focus:outline-none"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#F5D061]/70 hover:text-[#F5D061] transition-colors"
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
               </div>
 
               <button
@@ -496,12 +591,23 @@ export default function Account() {
             </div>
           </div>
 
-          <button
-            onClick={() => auth && signOut(auth)}
-            className="self-start sm:self-center inline-flex items-center gap-2 rounded-full border border-[#F5D061]/35 bg-black/50 px-5 py-2.5 text-xs uppercase tracking-wider text-white hover:border-[#F5D061] hover:text-[#F5D061] transition-all"
-          >
-            <LogOut size={14} /> Sign Out
-          </button>
+          <div className="flex flex-wrap items-center gap-3 self-start sm:self-center">
+            {isAdminUser && (
+              <button
+                type="button"
+                onClick={openAdminModal}
+                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[#F5D061] via-[#D4AF37] to-[#B8860B] px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-black shadow-[0_0_25px_rgba(212,175,55,0.3)] hover:brightness-110 transition-all"
+              >
+                <Crown size={14} /> Admin Panel Login
+              </button>
+            )}
+            <button
+              onClick={() => auth && signOut(auth)}
+              className="inline-flex items-center gap-2 rounded-full border border-[#F5D061]/35 bg-black/50 px-5 py-2.5 text-xs uppercase tracking-wider text-white hover:border-[#F5D061] hover:text-[#F5D061] transition-all"
+            >
+              <LogOut size={14} /> Sign Out
+            </button>
+          </div>
         </div>
 
         {/* Saved Profile Details */}
@@ -622,6 +728,96 @@ export default function Account() {
           </Link>
         </div>
       </div>
+
+      {/* Step-Up Admin Re-Authentication Modal */}
+      {adminModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl bg-[#111115] border border-[#F5D061]/35 p-6 sm:p-7 shadow-[0_0_50px_rgba(212,175,55,0.2)] space-y-5">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.3em] text-[#F5D061]">
+                  Step-Up Security
+                </p>
+                <h2 className="font-serif text-2xl text-white mt-1">Admin Panel Login</h2>
+                <p className="text-xs text-ivory/60 mt-1">
+                  Re-enter your admin email and password to open the console.
+                </p>
+                <p className="text-[11px] mt-1.5">
+                  Claim status:{' '}
+                  <span className={hasAdminClaim ? 'text-emerald-400 font-medium' : 'text-amber-300 font-medium'}>
+                    {hasAdminClaim ? 'admin: true (Verified)' : 'admin: false / missing'}
+                  </span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAdminModalOpen(false)}
+                aria-label="Close admin verification modal"
+                className="text-ivory/50 hover:text-white transition-colors"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {adminAuthError && (
+              <div className="rounded-xl bg-red-500/10 border border-red-500/40 px-4 py-3 text-xs text-red-300">
+                {adminAuthError}
+              </div>
+            )}
+
+            <form onSubmit={handleAdminStepUpVerify} className="space-y-4">
+              <div className="relative">
+                <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#F5D061]/70" />
+                <input
+                  type="email"
+                  required
+                  value={adminEmailInput}
+                  onChange={(e) => setAdminEmailInput(e.target.value)}
+                  placeholder="Admin email"
+                  className="w-full rounded-xl bg-black/60 border border-[#D4AF37]/30 pl-10 pr-4 py-3 text-sm text-white focus:border-[#F5D061] focus:outline-none"
+                />
+              </div>
+
+              <div className="relative">
+                <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#F5D061]/70" />
+                <input
+                  type={showAdminPassword ? 'text' : 'password'}
+                  required
+                  value={adminPasswordInput}
+                  onChange={(e) => setAdminPasswordInput(e.target.value)}
+                  placeholder="Admin password"
+                  className="w-full rounded-xl bg-black/60 border border-[#D4AF37]/30 pl-10 pr-11 py-3 text-sm text-white focus:border-[#F5D061] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowAdminPassword((prev) => !prev)}
+                  aria-label={showAdminPassword ? 'Hide admin password' : 'Show admin password'}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#F5D061]/70 hover:text-[#F5D061] transition-colors"
+                >
+                  {showAdminPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setAdminModalOpen(false)}
+                  className="rounded-full border border-[#D4AF37]/25 px-5 py-2.5 text-xs uppercase tracking-wider text-ivory/70 hover:text-white transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={adminVerifying}
+                  className="rounded-full bg-gradient-to-r from-[#F5D061] via-[#D4AF37] to-[#B8860B] px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-black hover:brightness-110 transition-all disabled:opacity-50"
+                >
+                  {adminVerifying ? 'Verifying...' : 'Verify & Enter'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

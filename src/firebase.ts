@@ -7,7 +7,10 @@ import {
   setPersistence,
   type Auth,
 } from 'firebase/auth';
-import { getFirestore, type Firestore } from 'firebase/firestore';
+import {
+  initializeFirestore,
+  type Firestore,
+} from 'firebase/firestore';
 import { getStorage, type FirebaseStorage } from 'firebase/storage';
 
 // ─── Paste your Firebase keys here (or set VITE_FIREBASE_* in .env) ─────────
@@ -40,7 +43,9 @@ if (isFirebaseConfigured) {
     } catch {
       authInstance = getAuth(app);
     }
-    dbInstance = getFirestore(app);
+    dbInstance = initializeFirestore(app, {
+      experimentalAutoDetectLongPolling: true,
+    });
     storageInstance = getStorage(app);
   } catch (e) {
     console.error('Firebase init failed', e);
