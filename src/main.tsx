@@ -2,9 +2,13 @@
   const saved = sessionStorage.getItem('riox_spa_redirect');
   if (saved) {
     sessionStorage.removeItem('riox_spa_redirect');
-    const base = '/riox-parfumerie';
+    const base = import.meta.env.BASE_URL.replace(/\/+$/, '');
     const normalized = saved.startsWith('/') ? saved : `/${saved}`;
-    window.history.replaceState(null, '', `${base}${normalized}`);
+    const target =
+      base && !normalized.startsWith(`${base}/`) && normalized !== base
+        ? `${base}${normalized}`
+        : normalized;
+    window.history.replaceState(null, '', target);
   }
 })();
 
