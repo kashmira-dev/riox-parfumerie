@@ -4,6 +4,7 @@
 
 html {
   scroll-behavior: smooth;
+  width: 100%;
   max-width: 100%;
   overflow-x: clip;
   -webkit-text-size-adjust: 100%;
@@ -13,11 +14,13 @@ body {
   background-color: #0a0a0a;
   color: #f5f5f5;
   font-family: Montserrat, system-ui, sans-serif;
+  width: 100%;
   max-width: 100%;
   overflow-x: clip;
 }
 
 #root {
+  width: 100%;
   max-width: 100%;
   overflow-x: clip;
 }

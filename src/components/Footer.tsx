@@ -3,13 +3,19 @@ import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/firebase';
 import { Mail, ArrowUpRight, Check, Loader2 } from 'lucide-react';
 import type { LegalKey } from './LegalModal';
+import { openWhatsAppMobileSafe } from '@/utils/whatsapp';
 
 interface FooterProps {
   onLegal: (key: LegalKey) => void;
 }
 
-const UAE_WHATSAPP = 'https://wa.me/971568352361';
-const SL_WHATSAPP = 'https://wa.me/94714299427';
+const UAE_WHATSAPP_PHONE = '971568352361';
+const SL_WHATSAPP_PHONE = '94714299427';
+const UAE_WHATSAPP = `https://api.whatsapp.com/send?phone=${UAE_WHATSAPP_PHONE}`;
+const SL_WHATSAPP = `https://api.whatsapp.com/send?phone=${SL_WHATSAPP_PHONE}`;
+
+const UAE_GREETING = 'Hello RIOX Parfumerie Dubai, I would like assistance with my order.';
+const SL_GREETING = 'Hello RIOX Parfumerie Sri Lanka, I would like assistance with my order.';
 
 export default function Footer({ onLegal }: FooterProps) {
   const [email, setEmail] = useState('');
@@ -62,16 +68,20 @@ export default function Footer({ onLegal }: FooterProps) {
             <div className="flex flex-wrap items-center gap-2.5 pt-1 text-[11px]">
               <a
                 href={UAE_WHATSAPP}
-                target="_blank"
-                rel="noreferrer"
+                onClick={(e) => {
+                  e.preventDefault();
+                  openWhatsAppMobileSafe(UAE_WHATSAPP_PHONE, UAE_GREETING);
+                }}
                 className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/25 bg-white/[0.02] px-3.5 py-1.5 text-champagne hover:border-[#F5D061] transition-colors"
               >
                 UAE WA <ArrowUpRight size={12} />
               </a>
               <a
                 href={SL_WHATSAPP}
-                target="_blank"
-                rel="noreferrer"
+                onClick={(e) => {
+                  e.preventDefault();
+                  openWhatsAppMobileSafe(SL_WHATSAPP_PHONE, SL_GREETING);
+                }}
                 className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/25 bg-white/[0.02] px-3.5 py-1.5 text-champagne hover:border-[#F5D061] transition-colors"
               >
                 SL WA <ArrowUpRight size={12} />
