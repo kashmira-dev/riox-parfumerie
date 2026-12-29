@@ -205,7 +205,7 @@ export function SignatureCarousel({ excludeIds = [] }: SignatureCarouselProps) {
                         <img
                           src={p.image}
                           alt={p.name}
-                          loading="eager"
+                          loading="lazy"
                           decoding="async"
                           className={`h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105 ${
                             soldOut ? 'opacity-60 grayscale-[25%]' : ''
@@ -804,7 +804,8 @@ export function Atelier() {
                 <video
                   src={r.video}
                   poster={r.poster}
-                  preload="none"
+                  preload="metadata"
+                  autoPlay
                   loop
                   muted
                   playsInline
@@ -1386,7 +1387,7 @@ export function FindYourSignature() {
       <div className="absolute inset-0 pointer-events-none select-none overflow-hidden">
         <video
           src={reel5Video}
-          preload="metadata"
+          preload="auto"
           autoPlay
           loop
           muted
