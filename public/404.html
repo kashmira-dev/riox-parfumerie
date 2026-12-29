@@ -6,13 +6,10 @@
     <title>RIOX Parfumerie</title>
     <script>
       (function () {
-        var repoBase = '/riox-parfumerie';
         var loc = window.location;
-        var pathOnly = loc.pathname.startsWith(repoBase)
-          ? loc.pathname.slice(repoBase.length) || '/'
-          : loc.pathname;
+        var pathOnly = loc.pathname || '/';
         sessionStorage.setItem('riox_spa_redirect', pathOnly + loc.search + loc.hash);
-        loc.replace(loc.origin + repoBase + '/');
+        loc.replace(loc.origin + '/');
       })();
     </script>
   </head>
