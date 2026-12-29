@@ -55,46 +55,31 @@ const RISING_ORBS = Array.from({ length: 24 }, (_, i) => ({
 export default function Hero() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [prevIndex, setPrevIndex] = useState<number | null>(null);
-  const [progress, setProgress] = useState(0);
+  const [paused, setPaused] = useState(false);
   const activeRef = useRef(0);
 
-  // Directional Slide + Soft Blur Sequencer (Cycles all 5 images every 3.2s)
+  // Directional Slide + Soft Blur Sequencer (Auto-cycles all 5 images every 3.6s)
   useEffect(() => {
-    const SLIDE_DURATION = 3200;
-    let startTime = performance.now();
-    let rafId: number;
+    if (HERO_BACKGROUNDS.length <= 1 || paused) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    const tick = (now: number) => {
-      const elapsed = now - startTime;
-      const pct = Math.min((elapsed / SLIDE_DURATION) * 100, 100);
-      setProgress(pct);
+    const SLIDE_DURATION = 3600;
+    const timer = window.setInterval(() => {
+      const current = activeRef.current;
+      const next = (current + 1) % HERO_BACKGROUNDS.length;
+      setPrevIndex(current);
+      activeRef.current = next;
+      setActiveIndex(next);
+    }, SLIDE_DURATION);
 
-      if (elapsed >= SLIDE_DURATION) {
-        startTime = now;
-        const current = activeRef.current;
-        const next = (current + 1) % HERO_BACKGROUNDS.length;
-        setPrevIndex(current);
-        activeRef.current = next;
-        setActiveIndex(next);
-      }
-      rafId = requestAnimationFrame(tick);
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, []);
-
-  const handleSelectSlide = (idx: number) => {
-    if (idx === activeIndex) return;
-    setPrevIndex(activeIndex);
-    activeRef.current = idx;
-    setActiveIndex(idx);
-    setProgress(0);
-  };
+    return () => window.clearInterval(timer);
+  }, [paused]);
 
   return (
     <section
       id="top"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
       className="relative h-[calc(100svh-76px)] sm:h-[calc(100vh-84px)] min-h-[540px] sm:min-h-[580px] flex items-center overflow-hidden bg-[#080706]"
     >
       {/* Full-Bleed True-Color Background Images with Directional Glide & Blur Exit */}
@@ -120,6 +105,8 @@ export default function Hero() {
               <img
                 src={bg.src}
                 alt={`RIOX Parfumerie Scene ${idx + 1}`}
+                loading={idx === 0 ? 'eager' : 'lazy'}
+                decoding={idx === 0 ? 'sync' : 'async'}
                 className={`h-full w-full object-cover ${bg.mobilePos} ${bg.pos} opacity-100 brightness-105 contrast-105 saturate-110`}
               />
             </div>
@@ -234,26 +221,6 @@ export default function Hero() {
             </div>
           </div>
         </div>
-      </div>
-
-      {/* Bottom Slide Progress Bars (5 Scenes) */}
-      <div className="absolute bottom-5 right-6 sm:right-10 z-20 flex items-center gap-2">
-        {HERO_BACKGROUNDS.map((_, idx) => (
-          <button
-            key={idx}
-            type="button"
-            onClick={() => handleSelectSlide(idx)}
-            aria-label={`View scene ${idx + 1}`}
-            className="relative h-1 w-8 sm:w-10 overflow-hidden bg-white/30 rounded-full shadow-sm"
-          >
-            <span
-              className="absolute inset-y-0 left-0 bg-[#D4AF37] transition-all duration-75"
-              style={{
-                width: idx === activeIndex ? `${progress}%` : idx < activeIndex ? '100%' : '0%',
-              }}
-            />
-          </button>
-        ))}
       </div>
 
       <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 text-white/80 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
