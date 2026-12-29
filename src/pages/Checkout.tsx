@@ -115,8 +115,14 @@ function clearPendingGatewayDraft(): void {
   }
 }
 
+function sanitizePhoneDigits(raw: string, fallback: string): string {
+  const digits = (raw || '').replace(/\D/g, '');
+  return digits.length >= 8 ? digits : fallback.replace(/\D/g, '');
+}
+
 function buildCodWhatsAppUrl(order: Order): string {
-  const waNumber = order.region === 'UAE' ? UAE_COD_WHATSAPP : getWhatsAppNumberForRegion(order.region);
+  const rawWa = order.region === 'UAE' ? UAE_COD_WHATSAPP : getWhatsAppNumberForRegion(order.region);
+  const waNumber = sanitizePhoneDigits(rawWa, order.region === 'UAE' ? UAE_COD_WHATSAPP : '94700000000');
   const waText = encodeURIComponent(
     `Hello RIOX Parfumerie, I would like to confirm my Cash on Delivery order:\n\n` +
     `Order ID: ${order.id}\nName: ${order.customerName}\nPhone: ${order.phone}\n` +
@@ -130,7 +136,19 @@ function buildCodWhatsAppUrl(order: Order): string {
     `\nPayment: Cash on Delivery` +
     (order.giftBox ? `\nGift box: Yes${order.engravingNote ? ` (engraving: "${order.engravingNote}")` : ''}` : ''),
   );
-  return `https://wa.me/${waNumber}?text=${waText}`;
+  return `https://api.whatsapp.com/send?phone=${waNumber}&text=${waText}`;
+}
+
+function redirectToWhatsAppMobileSafe(waUrl: string): void {
+  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  if (isMobile) {
+    window.location.assign(waUrl);
+    return;
+  }
+  const popup = window.open(waUrl, '_blank', 'noopener,noreferrer');
+  if (!popup) {
+    window.location.assign(waUrl);
+  }
 }
 
 export default function Checkout() {
@@ -342,7 +360,7 @@ export default function Checkout() {
 
         clearPendingGatewayDraft();
         const waUrl = buildCodWhatsAppUrl(resolvedOrder);
-        window.location.assign(waUrl);
+        redirectToWhatsAppMobileSafe(waUrl);
       } finally {
         setPlacing(false);
       }
@@ -364,7 +382,8 @@ export default function Checkout() {
   useEffect(() => {
     setError('');
     setModalError('');
-  }, [step]);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [step, confirmed]);
 
   useEffect(() => {
     if (accountMode === 'auth' && !email.trim() && auth?.currentUser?.email) {
@@ -802,6 +821,7 @@ export default function Checkout() {
     }
     if (!deliveryValid) {
       setStep(1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       setError('Please correct the highlighted fields before placing your order.');
       return;
     }
@@ -936,8 +956,10 @@ export default function Checkout() {
           {isCod && (
             <a
               href={waUrl}
-              target="_blank"
-              rel="noreferrer"
+              onClick={(e) => {
+                e.preventDefault();
+                redirectToWhatsAppMobileSafe(waUrl);
+              }}
               className="inline-flex items-center justify-center gap-2 min-h-[48px] w-full rounded-full bg-gradient-to-r from-gold to-champagne py-4 px-4 text-sm font-semibold text-obsidian transition-all hover:shadow-[0_0_35px_rgba(212,175,55,0.4)]"
             >
               {confirmed.region === 'UAE'
@@ -1260,6 +1282,7 @@ export default function Checkout() {
                   if (deliveryValid) {
                     setError('');
                     setStep(2);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
                   } else {
                     setError('Please correct the highlighted fields to continue.');
                   }
