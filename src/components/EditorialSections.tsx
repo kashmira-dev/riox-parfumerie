@@ -169,12 +169,12 @@ export function SignatureCarousel({ excludeIds = [] }: SignatureCarouselProps) {
 
         <div
           ref={trackRef}
-          className="no-scrollbar flex overflow-x-auto snap-x snap-mandatory scroll-smooth"
+          className="no-scrollbar flex overflow-x-auto snap-x snap-mandatory scroll-smooth items-start"
         >
           {pages.map((group, pageIndex) => (
             <div
               key={pageIndex}
-              className="w-full shrink-0 snap-start grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5"
+              className="w-full shrink-0 snap-start grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5 items-stretch"
             >
               {group.map((p, i) => {
                 const { size: defaultSize, price } = resolveSizeAndPrice(p, currency);
@@ -187,7 +187,7 @@ export function SignatureCarousel({ excludeIds = [] }: SignatureCarouselProps) {
                   <Reveal
                     key={p.id}
                     delay={i * 45}
-                    className="min-w-0"
+                    className="min-w-0 h-full"
                   >
                     <div
                       onClick={() => setSelected(p)}
@@ -1133,17 +1133,9 @@ export function Atelier() {
               className="aspect-[3/4] w-full object-cover bg-black"
             />
             <div className="p-4 flex items-center justify-between bg-[#FAF8F5] border-t border-[#E6DDD0]">
-              <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[#12100E] truncate pr-2">
+              <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[#12100E] truncate">
                 {activeReel.label}
               </p>
-              <a
-                href={activeReel.pinUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#9A7B45] hover:underline"
-              >
-                Pinterest ↗
-              </a>
             </div>
           </div>
         </div>
