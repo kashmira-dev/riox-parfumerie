@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from 'react';
 import { Clock, Wind, Sparkles } from 'lucide-react';
 import Modal from '@/components/Modal';
@@ -19,11 +18,11 @@ const getAvailableSizes = (perfume: Perfume | null): string[] => {
 
 function Meter({ value, max = 5 }: { value: number; max?: number }) {
   return (
-    <div className="flex gap-1">
+    <div className="flex gap-1 shrink-0" aria-label={`${value} out of ${max}`}>
       {Array.from({ length: max }, (_, i) => (
         <span
           key={i}
-          className={`h-1.5 w-6 rounded-full ${i < value ? 'bg-gold' : 'bg-ivory/15'}`}
+          className={`h-1.5 w-4 sm:w-6 rounded-full ${i < value ? 'bg-gold' : 'bg-ivory/15'}`}
         />
       ))}
     </div>
@@ -31,11 +30,11 @@ function Meter({ value, max = 5 }: { value: number; max?: number }) {
 }
 
 function NoteTier({ label, notes, tier }: { label: string; notes: string[]; tier: number }) {
-  const widths = ['max-w-[60%]', 'max-w-[80%]', 'max-w-full'];
+  const widths = ['sm:max-w-[65%]', 'sm:max-w-[85%]', 'sm:max-w-full'];
   return (
     <div className={`mx-auto w-full ${widths[tier]} transition-all`}>
       <div
-        className={`rounded-lg border px-4 py-3 text-center ${
+        className={`rounded-lg border px-3 sm:px-4 py-2.5 sm:py-3 text-center ${
           tier === 0
             ? 'border-gold/50 bg-gold/10'
             : tier === 1
@@ -43,8 +42,12 @@ function NoteTier({ label, notes, tier }: { label: string; notes: string[]; tier
               : 'border-[#D4AF37]/15 bg-obsidian/40'
         }`}
       >
-        <p className="text-[10px] uppercase tracking-[0.25em] text-ivory/50">{label}</p>
-        <p className="mt-1 text-sm text-champagne font-medium">{notes.join(' • ')}</p>
+        <p className="text-[9.5px] sm:text-[10px] uppercase tracking-[0.22em] sm:tracking-[0.25em] text-ivory/50">
+          {label}
+        </p>
+        <p className="mt-1 text-xs sm:text-sm text-champagne font-medium break-words">
+          {notes.join(' • ')}
+        </p>
       </div>
     </div>
   );
@@ -71,45 +74,51 @@ export default function PerfumeModal({ perfume, onClose }: { perfume: Perfume | 
 
   return (
     <Modal open={!!perfume} onClose={onClose} wide title={perfume.name}>
-      <div className="grid md:grid-cols-2 gap-8">
-        <div className="space-y-5">
-          <div className="relative rounded-xl overflow-hidden border border-[#D4AF37]/20">
-            <img src={perfume.image} alt={perfume.name} className="w-full aspect-[3/4] object-cover" />
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
+        <div className="space-y-4 sm:space-y-5 min-w-0">
+          <div className="relative rounded-xl overflow-hidden border border-[#D4AF37]/20 bg-[#120F0C]">
+            <img
+              src={perfume.image}
+              alt={perfume.name}
+              loading="lazy"
+              decoding="async"
+              className="w-full aspect-[3/4] object-cover"
+            />
             {soldOut && (
               <span className="absolute top-3 right-3 rounded bg-obsidian/90 border border-red-500/40 px-3 py-1 text-[10px] font-semibold uppercase tracking-widest text-red-300">
                 Sold Out
               </span>
             )}
           </div>
-          <p className="text-sm leading-relaxed text-ivory/70">{perfume.description}</p>
+          <p className="text-xs sm:text-sm leading-relaxed text-ivory/75">{perfume.description}</p>
 
-          <div className="space-y-3 rounded-xl border border-[#D4AF37]/15 bg-obsidian/40 p-4">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-2 text-xs uppercase tracking-wider text-ivory/50">
-                <Clock size={13} /> Longevity
+          <div className="space-y-3 rounded-xl border border-[#D4AF37]/15 bg-obsidian/40 p-3.5 sm:p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-[11px] sm:text-xs uppercase tracking-wider text-ivory/50">
+                <Clock size={13} className="shrink-0" /> Longevity
               </span>
-              <span className="text-sm text-champagne">{perfume.longevity}</span>
+              <span className="text-xs sm:text-sm text-champagne text-right">{perfume.longevity}</span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-2 text-xs uppercase tracking-wider text-ivory/50">
-                <Wind size={13} /> Sillage
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-[11px] sm:text-xs uppercase tracking-wider text-ivory/50">
+                <Wind size={13} className="shrink-0" /> Sillage
               </span>
               <Meter value={perfume.sillage} />
             </div>
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-2 text-xs uppercase tracking-wider text-ivory/50">
-                <Sparkles size={13} /> Concentration
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-[11px] sm:text-xs uppercase tracking-wider text-ivory/50">
+                <Sparkles size={13} className="shrink-0" /> Concentration
               </span>
-              <span className="text-sm text-champagne">{perfume.concentration}</span>
+              <span className="text-xs sm:text-sm text-champagne text-right">{perfume.concentration}</span>
             </div>
           </div>
         </div>
 
-        <div className="space-y-6">
-          <p className="font-serif italic text-lg text-ivory/60">{perfume.subtitle}</p>
+        <div className="space-y-5 sm:space-y-6 min-w-0">
+          <p className="font-serif italic text-base sm:text-lg text-ivory/65">{perfume.subtitle}</p>
 
           <div>
-            <p className="mb-3 text-[10px] uppercase tracking-[0.3em] text-ivory/50 text-center">
+            <p className="mb-3 text-[10px] uppercase tracking-[0.25em] sm:tracking-[0.3em] text-ivory/50 text-center">
               Olfactory Pyramid
             </p>
             <div className="space-y-2">
@@ -129,7 +138,7 @@ export default function PerfumeModal({ perfume, onClose }: { perfume: Perfume | 
                     type="button"
                     disabled={soldOut}
                     onClick={() => setSize(s)}
-                    className={`rounded-full border px-4 py-1.5 text-xs font-medium tracking-wide transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
+                    className={`min-h-[40px] rounded-full border px-4 py-1.5 text-xs font-medium tracking-wide transition-all disabled:opacity-40 disabled:cursor-not-allowed ${
                       activeSize === s
                         ? 'border-gold bg-gold text-obsidian'
                         : 'border-[#D4AF37]/30 text-ivory/70 hover:border-gold hover:text-champagne'
@@ -142,12 +151,12 @@ export default function PerfumeModal({ perfume, onClose }: { perfume: Perfume | 
             </div>
           )}
 
-          <div className="flex items-center justify-between rounded-xl border border-[#D4AF37]/20 bg-obsidian/40 px-5 py-4">
-            <span className="text-xs uppercase tracking-wider text-ivory/50">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D4AF37]/20 bg-obsidian/40 px-4 sm:px-5 py-3.5 sm:py-4">
+            <span className="text-[11px] sm:text-xs uppercase tracking-wider text-ivory/55">
               {activeSize ? `${activeSize === 'discovery' ? 'Discovery Set' : activeSize} — ` : ''}
               {currency}
             </span>
-            <span className="font-serif text-2xl text-brandgold">
+            <span className="font-serif text-xl sm:text-2xl text-brandgold tabular-nums">
               {price !== undefined && price > 0
                 ? currency === 'AED'
                   ? formatAED(price)
@@ -168,7 +177,7 @@ export default function PerfumeModal({ perfume, onClose }: { perfume: Perfume | 
               addToCart(perfume, activeSize as SizeKey);
               onClose();
             }}
-            className="w-full rounded-none border border-brandgold bg-brandgold py-3.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-midnight transition-all duration-300 hover:bg-transparent hover:text-brandgold disabled:opacity-40 disabled:cursor-not-allowed"
+            className="min-h-[46px] w-full rounded-none border border-brandgold bg-brandgold py-3.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-midnight transition-all duration-300 hover:bg-transparent hover:text-brandgold disabled:opacity-40 disabled:cursor-not-allowed"
           >
             {soldOut ? 'Out of Stock' : 'Add to Bag'}
           </button>
@@ -177,3 +186,4 @@ export default function PerfumeModal({ perfume, onClose }: { perfume: Perfume | 
     </Modal>
   );
 }
+

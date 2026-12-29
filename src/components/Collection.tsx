@@ -65,6 +65,7 @@ export default function Collection() {
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState<'All' | ShopCategory>('All');
   const [selected, setSelected] = useState<Perfume | null>(null);
+  const [addedId, setAddedId] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -97,25 +98,31 @@ export default function Collection() {
   const handleQuickAdd = (p: Perfume, defaultSize: SizeKey) => {
     if (isSoldOut(p)) return;
     addToCart(p, defaultSize);
+    setAddedId(p.id);
+    window.setTimeout(() => {
+      setAddedId((curr) => (curr === p.id ? null : curr));
+    }, 1200);
   };
 
   return (
-    <section id="discovery" className="bg-[#F3EFE7] py-24 text-[#0A0A0A] scroll-mt-24">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        <Reveal className="text-center mb-10">
-          <p className="text-[11px] uppercase tracking-[0.45em] text-[#8B6F3E]">Shop by Category</p>
-          <h2 className="mt-4 font-serif text-5xl sm:text-6xl leading-tight">
+    <section id="discovery" className="bg-[#F3EFE7] py-16 sm:py-24 text-[#0A0A0A] scroll-mt-24 overflow-hidden">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6">
+        <Reveal className="text-center mb-8 sm:mb-10">
+          <p className="text-[10px] sm:text-[11px] uppercase tracking-[0.35em] sm:tracking-[0.45em] text-[#8B6F3E]">
+            Shop by Category
+          </p>
+          <h2 className="mt-3 sm:mt-4 font-serif text-3xl sm:text-5xl lg:text-6xl leading-tight">
             Every Flacon, <span className="italic text-[#B8860B]">Numbered by Hand</span>
           </h2>
         </Reveal>
 
-        <div className="mb-10 flex flex-wrap justify-center gap-2">
+        <div className="mb-8 sm:mb-10 flex items-center justify-start sm:justify-center gap-2 overflow-x-auto no-scrollbar pb-1">
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => setCategory(cat)}
-              className={`border px-6 py-2.5 text-[11px] uppercase tracking-[0.18em] transition-colors duration-200 ${
+              className={`shrink-0 min-h-[40px] border px-4 sm:px-6 py-2 text-[10px] sm:text-[11px] uppercase tracking-[0.18em] transition-colors duration-200 ${
                 category === cat
                   ? 'border-[#0A0A0A] bg-[#0A0A0A] text-[#F3EFE7]'
                   : 'border-[#0A0A0A]/25 text-[#1A1A1A]/85 hover:border-[#0A0A0A] hover:text-[#0A0A0A]'
@@ -144,7 +151,7 @@ export default function Collection() {
             )}
           </div>
         ) : (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-5">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
             {filtered.map((p, i) => {
               const soldOut = isSoldOut(p);
               const { size: primarySize, price } = getPrimarySizeAndPrice(p, currency);
@@ -152,12 +159,21 @@ export default function Collection() {
               const itemCategory =
                 (p as Perfume & { category?: string }).category ||
                 (p.name.toLowerCase().includes('oud') ? 'Oud' : 'Unisex');
+              const isAdded = addedId === p.id;
 
               return (
-                <Reveal key={p.id} delay={(i % 4) * 60}>
-                  <div className="group bg-white border border-[#0A0A0A]/12 overflow-hidden transition-all duration-300 hover:border-[#C5A46D]/70 flex flex-col h-full">
+                <Reveal key={p.id} delay={(i % 4) * 60} className="min-w-0">
+                  <div className="group bg-white border border-[#0A0A0A]/12 overflow-hidden transition-all duration-300 hover:border-[#C5A46D]/70 flex flex-col h-full min-w-0">
                     <div
                       onClick={() => setSelected(p)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setSelected(p);
+                        }
+                      }}
                       className="relative aspect-[4/5] overflow-hidden cursor-pointer bg-[#FAF8F5]"
                     >
                       <img
@@ -170,7 +186,7 @@ export default function Collection() {
                         }`}
                       />
                       <span
-                        className={`absolute top-3 left-3 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.18em] ${
+                        className={`absolute top-2.5 left-2.5 sm:top-3 sm:left-3 px-2 sm:px-2.5 py-1 text-[8.5px] sm:text-[9px] font-semibold uppercase tracking-[0.16em] sm:tracking-[0.18em] ${
                           soldOut
                             ? 'bg-[#0A0A0A]/90 text-white'
                             : 'bg-[#0A0A0A]/85 text-[#F3EFE7] backdrop-blur-sm'
@@ -180,24 +196,26 @@ export default function Collection() {
                       </span>
                     </div>
 
-                    <div className="p-4 flex flex-col flex-1">
-                      <h3 className="font-serif text-lg sm:text-xl leading-snug truncate text-[#1A1A1A]">
+                    <div className="p-3 sm:p-4 flex flex-col flex-1 min-w-0">
+                      <h3 className="font-serif text-base sm:text-xl leading-snug truncate text-[#1A1A1A]">
                         {p.name}
                       </h3>
-                      <p className="mt-0.5 text-[11px] text-[#2B2B2B]/75 line-clamp-1">{p.subtitle}</p>
+                      <p className="mt-0.5 text-[10.5px] sm:text-[11px] text-[#2B2B2B]/75 line-clamp-1">
+                        {p.subtitle}
+                      </p>
 
-                      <div className="mt-2.5 flex items-center justify-between gap-2">
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5">
                         <div className="flex items-center gap-0.5" aria-label={`${rating} out of 5 stars`}>
                           {Array.from({ length: 5 }, (_, s) => (
                             <Star
                               key={s}
-                              size={11}
+                              size={10}
                               className={s < rating ? 'fill-[#B8860B] text-[#B8860B]' : 'text-[#0A0A0A]/20'}
                             />
                           ))}
-                          <span className="ml-1 text-[10px] text-[#2B2B2B]/65">{rating}.0</span>
+                          <span className="ml-1 text-[9.5px] sm:text-[10px] text-[#2B2B2B]/65">{rating}.0</span>
                         </div>
-                        <span className="text-[10px] uppercase tracking-wider text-[#2B2B2B]/70">
+                        <span className="text-[9px] sm:text-[10px] uppercase tracking-wider text-[#2B2B2B]/70 truncate">
                           {soldOut
                             ? 'Sold Out'
                             : typeof p.stockQty === 'number'
@@ -206,22 +224,22 @@ export default function Collection() {
                         </span>
                       </div>
 
-                      <div className="mt-auto pt-3 border-t border-[#0A0A0A]/10 flex items-baseline justify-between">
-                        <span className="font-serif text-lg font-medium text-[#1A1A1A]">
+                      <div className="mt-auto pt-3 border-t border-[#0A0A0A]/10 flex flex-col sm:flex-row sm:items-baseline justify-between gap-0.5">
+                        <span className="font-serif text-base sm:text-lg font-medium text-[#1A1A1A] tabular-nums">
                           {price !== undefined ? format(price, price) : '—'}
                         </span>
                         {currency === 'AED' && price !== undefined && price >= 100 && !soldOut && (
-                          <span className="text-[10px] text-[#2B2B2B]/75">
+                          <span className="text-[9.5px] sm:text-[10px] text-[#2B2B2B]/75">
                             4× AED {Math.ceil(price / 4)} Tabby
                           </span>
                         )}
                       </div>
 
-                      <div className="mt-3 grid grid-cols-5 gap-1.5 items-stretch">
+                      <div className="mt-3 grid grid-cols-1 sm:grid-cols-5 gap-1.5 items-stretch">
                         <button
                           type="button"
                           onClick={() => setSelected(p)}
-                          className="col-span-3 h-9 border border-[#0A0A0A]/30 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#1A1A1A] transition-colors hover:border-[#0A0A0A] flex items-center justify-center gap-1"
+                          className="sm:col-span-3 min-h-[38px] border border-[#0A0A0A]/30 text-[9.5px] sm:text-[10px] font-semibold uppercase tracking-[0.14em] text-[#1A1A1A] transition-colors hover:border-[#0A0A0A] flex items-center justify-center gap-1"
                         >
                           Details <ArrowRight size={11} />
                         </button>
@@ -229,9 +247,9 @@ export default function Collection() {
                           type="button"
                           disabled={soldOut || price === undefined}
                           onClick={() => handleQuickAdd(p, primarySize)}
-                          className="col-span-2 h-9 bg-[#0A0A0A] text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F3EFE7] transition-colors hover:bg-[#222222] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1"
+                          className="sm:col-span-2 min-h-[38px] bg-[#0A0A0A] text-[9.5px] sm:text-[10px] font-semibold uppercase tracking-[0.14em] text-[#F3EFE7] transition-colors hover:bg-[#222222] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1"
                         >
-                          <ShoppingBag size={11} /> {soldOut ? 'Sold' : 'Add'}
+                          <ShoppingBag size={11} /> {soldOut ? 'Sold' : isAdded ? 'Added' : 'Add'}
                         </button>
                       </div>
                     </div>
@@ -247,3 +265,4 @@ export default function Collection() {
     </section>
   );
 }
+

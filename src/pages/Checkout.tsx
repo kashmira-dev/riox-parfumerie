@@ -885,11 +885,11 @@ export default function Checkout() {
     const waUrl = buildCodWhatsAppUrl(confirmed);
 
     return (
-      <div className="min-h-screen bg-obsidian pt-28 pb-20 px-4">
+      <div className="min-h-screen bg-obsidian pt-24 sm:pt-28 pb-20 px-3 sm:px-4">
         <div className="max-w-xl mx-auto text-center space-y-6 animate-fade-in-up">
           <CheckCircle2 size={64} className="mx-auto text-gold" strokeWidth={1.2} />
-          <h1 className="font-serif text-4xl sm:text-5xl text-ivory">Order Confirmed</h1>
-          <p className="text-ivory/60">
+          <h1 className="font-serif text-3xl sm:text-5xl text-ivory">Order Confirmed</h1>
+          <p className="text-ivory/60 text-sm sm:text-base">
             Your reference is <span className="font-serif text-2xl text-gold">{confirmed.id}</span>.
             Keep it to track your order from the header.
           </p>
@@ -900,27 +900,27 @@ export default function Checkout() {
             </p>
           )}
 
-          <div className="rounded-2xl bg-velvet border border-[#D4AF37]/20 p-6 text-left space-y-2 text-sm">
+          <div className="rounded-2xl bg-velvet border border-[#D4AF37]/20 p-4 sm:p-6 text-left space-y-2 text-sm">
             {confirmed.items.map((i, idx) => (
-              <div key={idx} className="flex justify-between text-ivory/80">
-                <span>{i.name} ({i.size === 'discovery' ? 'Discovery Set' : i.size}) × {i.qty}</span>
-                <span>{format(i.unitPrice * i.qty, i.unitPrice * i.qty)}</span>
+              <div key={idx} className="flex justify-between gap-2 text-ivory/80">
+                <span className="min-w-0 truncate">{i.name} ({i.size === 'discovery' ? 'Discovery Set' : i.size}) × {i.qty}</span>
+                <span className="shrink-0 tabular-nums">{format(i.unitPrice * i.qty, i.unitPrice * i.qty)}</span>
               </div>
             ))}
-            <div className="flex justify-between text-ivory/60 pt-2 border-t border-[#D4AF37]/10">
+            <div className="flex justify-between gap-2 text-ivory/60 pt-2 border-t border-[#D4AF37]/10">
               <span>Payment Method</span>
-              <span className="text-champagne">{confirmed.paymentMethod}</span>
+              <span className="text-champagne text-right">{confirmed.paymentMethod}</span>
             </div>
-            <div className="flex justify-between text-ivory/60">
+            <div className="flex justify-between gap-2 text-ivory/60">
               <span>Payment Status</span>
               <span className="text-champagne">{confirmed.paymentStatus ?? 'Unpaid'}</span>
             </div>
-            <div className="flex justify-between text-ivory/60">
+            <div className="flex justify-between gap-2 text-ivory/60">
               <span>Delivery</span>
-              <span>{confirmed.deliveryFee === 0 ? 'Complimentary' : format(confirmed.deliveryFee, confirmed.deliveryFee)}</span>
+              <span className="tabular-nums">{confirmed.deliveryFee === 0 ? 'Complimentary' : format(confirmed.deliveryFee, confirmed.deliveryFee)}</span>
             </div>
-            <div className="flex justify-between text-gold font-semibold pt-1 border-t border-[#D4AF37]/10">
-              <span>Total</span><span>{format(confirmed.total, confirmed.total)}</span>
+            <div className="flex justify-between gap-2 text-gold font-semibold pt-1 border-t border-[#D4AF37]/10">
+              <span>Total</span><span className="tabular-nums">{format(confirmed.total, confirmed.total)}</span>
             </div>
           </div>
 
@@ -938,7 +938,7 @@ export default function Checkout() {
               href={waUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center justify-center gap-2 w-full rounded-full bg-gradient-to-r from-gold to-champagne py-4 text-sm font-semibold text-obsidian transition-all hover:shadow-[0_0_35px_rgba(212,175,55,0.4)]"
+              className="inline-flex items-center justify-center gap-2 min-h-[48px] w-full rounded-full bg-gradient-to-r from-gold to-champagne py-4 px-4 text-sm font-semibold text-obsidian transition-all hover:shadow-[0_0_35px_rgba(212,175,55,0.4)]"
             >
               {confirmed.region === 'UAE'
                 ? 'Confirm COD Order via Dubai WhatsApp'
@@ -946,7 +946,7 @@ export default function Checkout() {
             </a>
           )}
 
-          <div className="flex items-center justify-center gap-6 pt-2">
+          <div className="flex flex-wrap items-center justify-center gap-6 pt-2">
             <Link to="/" className="text-xs uppercase tracking-wider text-ivory/50 hover:text-gold transition-colors">
               Return to the Boutique
             </Link>
@@ -963,7 +963,7 @@ export default function Checkout() {
 
   if (cart.length === 0 && !returnNotice) {
     return (
-      <div className="min-h-screen bg-obsidian pt-28 pb-20 px-4 text-center space-y-4">
+      <div className="min-h-screen bg-obsidian pt-24 sm:pt-28 pb-20 px-4 text-center space-y-4">
         <h1 className="font-serif text-3xl text-ivory">Your bag is empty</h1>
         <button
           onClick={() => navigate('/')}
@@ -976,11 +976,11 @@ export default function Checkout() {
   }
 
   const inputCls =
-    'w-full rounded-lg border border-[#D4AF37]/25 bg-obsidian/60 px-4 py-2.5 text-sm text-white placeholder:text-ivory/30 focus:border-[#F5D061] focus:ring-2 focus:ring-[#F5D061]/30 transition-all focus:outline-none';
+    'w-full rounded-lg border border-[#D4AF37]/25 bg-obsidian/60 px-3.5 sm:px-4 py-2.5 text-sm text-white placeholder:text-ivory/30 focus:border-[#F5D061] focus:ring-2 focus:ring-[#F5D061]/30 transition-all focus:outline-none';
   const labelCls = 'block text-xs uppercase tracking-wider text-white/80 mb-1.5';
   const fieldCls = (invalid: boolean) =>
     invalid
-      ? 'w-full rounded-lg border border-red-500/70 bg-obsidian/60 px-4 py-2.5 text-sm text-white placeholder:text-ivory/30 focus:border-red-500 focus:ring-2 focus:ring-red-500/25 transition-all focus:outline-none'
+      ? 'w-full rounded-lg border border-red-500/70 bg-obsidian/60 px-3.5 sm:px-4 py-2.5 text-sm text-white placeholder:text-ivory/30 focus:border-red-500 focus:ring-2 focus:ring-red-500/25 transition-all focus:outline-none'
       : inputCls;
 
   const payCards: { key: PaymentKey; icon: typeof CreditCard; title: string; desc: string; badge?: string }[] =
@@ -1003,16 +1003,16 @@ export default function Checkout() {
   const isSignedIn = Boolean(signedInUser || auth?.currentUser);
 
   return (
-    <div className="min-h-screen bg-obsidian pt-28 pb-20 px-4">
+    <div className="min-h-screen bg-obsidian pt-24 sm:pt-28 pb-20 px-3 sm:px-4">
       <div className="max-w-5xl mx-auto">
         <button
           onClick={() => navigate('/')}
-          className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-ivory/50 hover:text-gold transition-colors mb-8"
+          className="flex items-center gap-1.5 min-h-[36px] text-xs uppercase tracking-wider text-ivory/50 hover:text-gold transition-colors mb-6 sm:mb-8"
         >
           <ArrowLeft size={14} /> Continue Shopping
         </button>
 
-        <div className="flex items-center gap-6 mb-10">
+        <div className="flex items-center gap-6 mb-8 sm:mb-10">
           {([1, 2] as const).map((n) => (
             <button key={n} onClick={() => n < step && setStep(n as 1 | 2)} className={stepCls(n)}>
               <span className={stepDot(n)}>{step > n ? <Check size={13} /> : n}</span>
@@ -1023,10 +1023,10 @@ export default function Checkout() {
           ))}
         </div>
 
-        <h1 className="font-serif text-4xl sm:text-5xl text-ivory mb-2">
+        <h1 className="font-serif text-3xl sm:text-5xl text-ivory mb-2">
           {step === 1 ? 'Delivery Details' : 'Payment'}
         </h1>
-        <p className="text-sm text-ivory/50 mb-10">
+        <p className="text-sm text-ivory/50 mb-8 sm:mb-10">
           {region === 'UAE'
             ? 'Delivering across all 7 Emirates from our Dubai atelier.'
             : 'Delivering island-wide to all 25 districts from our Colombo atelier.'}
@@ -1047,33 +1047,33 @@ export default function Checkout() {
           </div>
         )}
 
-        <div className="grid lg:grid-cols-[1.2fr_1fr] gap-10">
-          <div className="min-w-0 space-y-8">
+        <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-6 sm:gap-10">
+          <div className="min-w-0 space-y-6 sm:space-y-8">
             {step === 1 && (
               <>
                 {!authReady && !auth?.currentUser ? null : !isSignedIn ? (
-                  <section className="rounded-2xl bg-velvet border border-[#D4AF37]/15 p-6 space-y-4">
-                    <div className="flex gap-3">
+                  <section className="rounded-2xl bg-velvet border border-[#D4AF37]/15 p-4 sm:p-6 space-y-4">
+                    <div className="flex flex-col sm:flex-row gap-3">
                       <button
                         onClick={() => setAccountMode('guest')}
-                        className={`flex-1 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-left transition-all ${
+                        className={`flex-1 min-h-[54px] flex items-center gap-2.5 rounded-xl border px-4 py-3 text-left transition-all ${
                           accountMode === 'guest' ? 'border-gold bg-gold/10' : 'border-[#D4AF37]/15 hover:border-[#D4AF37]/40'
                         }`}
                       >
-                        <UserX size={18} className={accountMode === 'guest' ? 'text-gold' : 'text-ivory/40'} />
-                        <div>
+                        <UserX size={18} className={`shrink-0 ${accountMode === 'guest' ? 'text-gold' : 'text-ivory/40'}`} />
+                        <div className="min-w-0">
                           <p className="text-sm font-medium text-ivory">Guest Checkout</p>
                           <p className="text-xs text-ivory/50">Fastest — no account needed</p>
                         </div>
                       </button>
                       <button
                         onClick={() => setAccountMode('auth')}
-                        className={`flex-1 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-left transition-all ${
+                        className={`flex-1 min-h-[54px] flex items-center gap-2.5 rounded-xl border px-4 py-3 text-left transition-all ${
                           accountMode === 'auth' ? 'border-gold bg-gold/10' : 'border-[#D4AF37]/15 hover:border-[#D4AF37]/40'
                         }`}
                       >
-                        <User size={18} className={accountMode === 'auth' ? 'text-gold' : 'text-ivory/40'} />
-                        <div>
+                        <User size={18} className={`shrink-0 ${accountMode === 'auth' ? 'text-gold' : 'text-ivory/40'}`} />
+                        <div className="min-w-0">
                           <p className="text-sm font-medium text-ivory">Sign In / Register</p>
                           <p className="text-xs text-ivory/50">Save orders to your account</p>
                         </div>
@@ -1083,13 +1083,13 @@ export default function Checkout() {
                     {accountMode === 'auth' && (
                       <div className="space-y-3 pt-1">
                         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" className={inputCls} />
-                        <div className="grid grid-cols-[1fr_auto] gap-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2">
                           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (min 6 characters)" className={inputCls} />
                           <button
                             type="button"
                             onClick={accountSignIn}
                             disabled={authBusy || !email.trim() || password.length < 6}
-                            className="rounded-lg border border-gold/40 px-4 text-xs font-medium text-champagne hover:bg-gold/10 transition-colors disabled:opacity-40"
+                            className="min-h-[44px] rounded-lg border border-gold/40 px-4 text-xs font-medium text-champagne hover:bg-gold/10 transition-colors disabled:opacity-40 flex items-center justify-center"
                           >
                             {authBusy ? <Loader2 size={14} className="animate-spin" /> : 'Continue'}
                           </button>
@@ -1107,7 +1107,7 @@ export default function Checkout() {
                   </section>
                 ) : null}
 
-                <section className="relative overflow-hidden rounded-2xl bg-velvet border border-[#F5D061]/25 p-6 space-y-4 spotlight-gold">
+                <section className="relative overflow-hidden rounded-2xl bg-velvet border border-[#F5D061]/25 p-4 sm:p-6 space-y-4 spotlight-gold">
                   <h2 className="font-serif text-xl text-white">Where should we deliver?</h2>
                   <div>
                     <label className={labelCls}>Full Name</label>
@@ -1143,7 +1143,7 @@ export default function Checkout() {
                     />
                     {showError('phone') && <p className="mt-1.5 text-xs text-red-400">{fieldErrors.phone}</p>}
                   </div>
-                  <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className={labelCls}>{region === 'UAE' ? 'Emirate' : 'District'}</label>
                       <select
@@ -1178,14 +1178,14 @@ export default function Checkout() {
             )}
 
             {step === 2 && (
-              <section className="rounded-2xl bg-velvet border border-[#D4AF37]/15 p-6 space-y-3 overflow-hidden">
+              <section className="rounded-2xl bg-velvet border border-[#D4AF37]/15 p-4 sm:p-6 space-y-3 overflow-hidden">
                 <h2 className="font-serif text-xl text-champagne mb-1">Payment Method</h2>
                 {payCards.map(({ key, icon: Icon, title, desc }) => (
                   <div key={key} className="min-w-0">
                     <button
                       type="button"
                       onClick={() => handlePaymentMethodChange(key)}
-                      className={`w-full min-h-[84px] flex items-center gap-4 rounded-xl border px-4 py-4 text-left transition-all ${
+                      className={`w-full min-h-[76px] sm:min-h-[84px] flex items-center gap-3 sm:gap-4 rounded-xl border px-3.5 sm:px-4 py-3.5 sm:py-4 text-left transition-all ${
                         payment === key ? 'border-gold bg-gold/10' : 'border-[#D4AF37]/15 hover:border-[#D4AF37]/40'
                       }`}
                     >
@@ -1216,36 +1216,36 @@ export default function Checkout() {
             )}
           </div>
 
-          <aside className="lg:sticky lg:top-24 h-fit rounded-2xl bg-[#141418] border border-[#F5D061]/25 p-6 space-y-4">
+          <aside className="lg:sticky lg:top-24 h-fit rounded-2xl bg-[#141418] border border-[#F5D061]/25 p-4 sm:p-6 space-y-4 min-w-0">
             <h2 className="font-serif text-xl text-white">Order Summary</h2>
             {cart.map((i) => (
-              <div key={`${i.perfumeId}-${i.size}`} className="flex gap-3 items-center">
-                <img src={i.image} alt="" className="h-14 w-11 rounded-md object-cover" />
+              <div key={`${i.perfumeId}-${i.size}`} className="flex gap-3 items-center min-w-0">
+                <img src={i.image} alt="" className="h-14 w-11 shrink-0 rounded-md object-cover" />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm text-ivory truncate">{i.name}</p>
                   <p className="text-[10px] uppercase tracking-wider text-ivory/40">
                     {i.size === 'discovery' ? 'Discovery Set' : i.size} × {i.qty}
                   </p>
                 </div>
-                <span className="text-sm text-white font-medium">{format(i.unitPrice * i.qty, i.unitPrice * i.qty)}</span>
+                <span className="shrink-0 text-sm text-white font-medium tabular-nums">{format(i.unitPrice * i.qty, i.unitPrice * i.qty)}</span>
               </div>
             ))}
             <div className="border-t border-[#D4AF37]/10 pt-3 space-y-1.5 text-sm">
-              <div className="flex justify-between text-ivory/60">
-                <span>Subtotal</span><span>{format(subtotal, subtotal)}</span>
+              <div className="flex justify-between gap-2 text-ivory/60">
+                <span>Subtotal</span><span className="tabular-nums">{format(subtotal, subtotal)}</span>
               </div>
-              <div className="flex justify-between text-ivory/60">
+              <div className="flex justify-between gap-2 text-ivory/60">
                 <span>Delivery</span>
-                <span>{deliveryFee === 0 ? <span className="text-gold">Complimentary</span> : format(deliveryFee, deliveryFee)}</span>
+                <span className="tabular-nums">{deliveryFee === 0 ? <span className="text-gold">Complimentary</span> : format(deliveryFee, deliveryFee)}</span>
               </div>
-              <div className="flex justify-between pt-2 border-t border-[#D4AF37]/10 text-base font-semibold">
-                <span className="text-white">Total ({currency})</span><span className="text-gold-foil">{format(total, total)}</span>
+              <div className="flex justify-between gap-2 pt-2 border-t border-[#D4AF37]/10 text-base font-semibold">
+                <span className="text-white">Total ({currency})</span><span className="text-gold-foil tabular-nums">{format(total, total)}</span>
               </div>
             </div>
 
             {giftBox && (
-              <p className="flex items-center gap-2 text-xs text-ivory/60">
-                <Gift size={13} className="text-gold" /> Luxury gift box included
+              <p className="flex items-center gap-2 text-xs text-ivory/60 break-words">
+                <Gift size={13} className="text-gold shrink-0" /> Luxury gift box included
                 {engraving ? ` — "${engraving}"` : ''}
               </p>
             )}
@@ -1264,7 +1264,7 @@ export default function Checkout() {
                     setError('Please correct the highlighted fields to continue.');
                   }
                 }}
-                className="btn-gold-sweep w-full flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#F5D061] via-gold to-[#B8860B] py-3.5 text-sm font-semibold text-obsidian transition-all hover:shadow-[0_0_30px_rgba(212,175,55,0.45)]"
+                className="btn-gold-sweep min-h-[48px] w-full flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#F5D061] via-gold to-[#B8860B] py-3.5 px-4 text-sm font-semibold text-obsidian transition-all hover:shadow-[0_0_30px_rgba(212,175,55,0.45)]"
               >
                 Continue to Payment <ArrowRight size={15} />
               </button>
@@ -1273,7 +1273,7 @@ export default function Checkout() {
                 type="button"
                 onClick={placeOrder}
                 disabled={placing}
-                className="btn-gold-sweep w-full flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#F5D061] via-gold to-[#B8860B] py-3.5 text-sm font-semibold text-obsidian transition-all hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
+                className="btn-gold-sweep min-h-[48px] w-full flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#F5D061] via-gold to-[#B8860B] py-3.5 px-4 text-sm font-semibold text-obsidian transition-all hover:shadow-[0_0_30px_rgba(212,175,55,0.45)] disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
               >
                 {placing && <Loader2 size={16} className="animate-spin" />}
                 {retryOrderId && payment === 'cod'
@@ -1309,13 +1309,13 @@ export default function Checkout() {
         {pendingOrder && gatewayModal && (
           <div className="space-y-4 text-sm">
             <div className="rounded-xl border border-[#D4AF37]/25 bg-obsidian/60 p-4 space-y-1.5">
-              <div className="flex justify-between text-ivory/70">
+              <div className="flex justify-between gap-2 text-ivory/70">
                 <span>Order Reference</span>
                 <span className="text-champagne font-semibold">{pendingOrder.id}</span>
               </div>
-              <div className="flex justify-between text-ivory/70">
+              <div className="flex justify-between gap-2 text-ivory/70">
                 <span>Amount Due</span>
-                <span className="text-gold font-semibold">{format(pendingOrder.total, pendingOrder.total)}</span>
+                <span className="text-gold font-semibold tabular-nums">{format(pendingOrder.total, pendingOrder.total)}</span>
               </div>
               {gatewayModal === 'tabby' && (
                 <TabbyCheckoutSnippet amountAed={pendingOrder.total} className="pt-2" />
@@ -1333,7 +1333,7 @@ export default function Checkout() {
               type="button"
               onClick={handleConfirmWebsiteGatewayPayment}
               disabled={gatewayBusy}
-              className="w-full flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#F5D061] via-gold to-[#B8860B] py-3 text-sm font-semibold text-obsidian hover:brightness-110 transition-all disabled:opacity-50"
+              className="min-h-[48px] w-full flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#F5D061] via-gold to-[#B8860B] py-3 px-4 text-sm font-semibold text-obsidian hover:brightness-110 transition-all disabled:opacity-50"
             >
               {gatewayBusy && <Loader2 size={15} className="animate-spin" />}
               {gatewayModal === 'ziina'
